@@ -21,6 +21,9 @@ test("known, ambiguous and unknown words", async () => {
 // The word in brackets is the one to stress. "" means that nothing is shown.
 const sentences = {
   "Он живёт без [руки]": "руки́",
+  "без моей [сестры]": "сестры́",
+  "тепло твоей [руки]": "руки́",
+  "Устали мои [руки]": "ру́ки",
   "Он родился в конце 1989 [года]": "го́да",
   "В том же [году] он уехал": "году́",
   "[Большая] часть города": "бо́льшая",

@@ -36,6 +36,11 @@ const ADJECTIVE_LIKE = new Set(["adj", "det", "participle", "num"]);
 const NOUN_LIKE = new Set(["noun", "name", "pron"]);
 const OLD = /^\((?:[^)]*, )?(?:archaic|dated|historical|obsolete|rare)\b/;
 
+// мой and этот are listed as pronouns, but change their endings to match a noun,
+// just like adjectives. That gives them many forms, while он and кто have few.
+const isAdjectiveLike = ({ lexeme }) =>
+  ADJECTIVE_LIKE.has(lexeme.pos) || (lexeme.pos === "pron" && lexeme.forms.length >= 10);
+
 const has = (label, tag) => label.split(" ").includes(tag);
 const casesOf = (label) => CASES.filter((name) => has(label, name));
 const plain = (text) => text.replaceAll("\u0301", "").toLowerCase().replaceAll("ё", "е");
@@ -57,7 +62,7 @@ function agree(adjective, noun, nounInfo) {
 const agreesWithNoun = (label, readings) => readings.some((r) =>
   NOUN_LIKE.has(r.lexeme.pos) && r.labels.some((noun) => agree(label, noun, r.lexeme.info)));
 const agreesWithAdjective = (label, info, readings) => readings.some((r) =>
-  ADJECTIVE_LIKE.has(r.lexeme.pos) && r.labels.some((adjective) => agree(adjective, label, info)));
+  isAdjectiveLike(r) && r.labels.some((adjective) => agree(adjective, label, info)));
 
 const isNumber = (item) => /^\d/.test(item?.word ?? "");
 
@@ -66,7 +71,7 @@ const isNumber = (item) => /^\d/.test(item?.word ?? "");
 function canStandBetween(item, index, items) {
   if (isNumber(item)) return true;
   if (["и", "или"].includes(item.word)) return isNumber(items[index - 1]);
-  return item.readings.some((r) => ADJECTIVE_LIKE.has(r.lexeme.pos) || r.lexeme.pos === "particle");
+  return item.readings.some((r) => isAdjectiveLike(r) || r.lexeme.pos === "particle");
 }
 
 // Which form follows a number: 1989 года, 2 года, 5 лет.
@@ -95,13 +100,16 @@ function usualness({ lexeme, form }, { word, startsSentence, sentenceHasYo }) {
 }
 
 // Points for one grammatical label of a reading, such as "genitive singular".
-function fit(label, { lexeme }, { before, after }) {
+function fit(label, reading, { before, after }) {
+  const { lexeme } = reading;
   const { pos, info } = lexeme;
   const points = [];
   const [previous] = before;
   const [next] = after;
-  const nounLike = NOUN_LIKE.has(pos);
-  const adjectiveLike = ADJECTIVE_LIKE.has(pos) && !has(label, "short-form") && !has(label, "comparative");
+  const adjectiveLike = isAdjectiveLike(reading) && !has(label, "short-form") && !has(label, "comparative");
+  const describesNext = Boolean(next) && adjectiveLike && agreesWithNoun(label, next.readings);
+  // этот acts as a noun by itself, but not in "этот город".
+  const nounLike = NOUN_LIKE.has(pos) && !describesNext;
   const cases = casesOf(label);
 
   // In "без моей руки", the preposition is a few words back.
@@ -139,7 +147,7 @@ function fit(label, { lexeme }, { before, after }) {
     next?.readings.some((r) => r.lexeme.lemma.replaceAll("\u0301", "") === noun))) {
     points.push([6, `it's usual before “${next.word}”`]);
   }
-  if (next && adjectiveLike && agreesWithNoun(label, next.readings)) {
+  if (describesNext) {
     points.push([2.5, `it matches “${next.word}”`]);
   }
 
