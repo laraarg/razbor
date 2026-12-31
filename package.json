@@ -1,0 +1,13 @@
+{
+  "name": "russian-reader",
+  "version": "0.1.0",
+  "description": "Offline Russian dictionary lookup for the browser: stress, meanings and forms",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "download": "python3 -m builder.download",
+    "build": "python3 -m builder.build",
+    "test": "python3 -m unittest discover -s tests && node --test tests/*.test.js"
+  }
+}
