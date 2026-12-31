@@ -19,6 +19,8 @@ def to_record(lexeme, label_ids):
         record["info"] = lexeme.info
     if lexeme.base:
         record["base"] = lexeme.base
+    if lexeme.seen:
+        record["seen"] = lexeme.seen
     if lexeme.source == "openrussian":
         record["source"] = "openrussian"
     record["forms"] = [

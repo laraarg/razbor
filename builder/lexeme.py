@@ -33,6 +33,7 @@ class Lexeme:
     info: list = field(default_factory=list)  # gender, animacy, aspect
     base: str = ""  # for participles: the verb they come from
     has_table: bool = False
+    seen: int = 0  # how often it occurs in the texts that frequency.py counts
     forms: dict = field(default_factory=dict)  # form -> list of tag labels
 
     def add_form(self, form, label):

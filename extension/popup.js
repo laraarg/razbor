@@ -12,6 +12,7 @@
     anim: "animate", inan: "inanimate", impf: "imperfective", pf: "perfective",
   };
   const MEANINGS_SHOWN = 4;
+  const READINGS_SHOWN = 5;
   const CSS = `
     :host { color-scheme: light dark; }
     .box {
@@ -26,10 +27,19 @@
     button { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
     button:hover { color: var(--text); }
     .close { float: right; width: 24px; height: 24px; margin: -4px -6px 0 8px; font-size: 18px; line-height: 1; }
-    section + section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+    section { margin-bottom: 10px; }
+    details { border-top: 1px solid var(--line); padding: 7px 0; }
+    details:first-of-type:not(section + details) { border-top: 0; padding-top: 0; }
+    summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; }
+    summary:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    details:not([open]) h2 { font-size: 15px; white-space: nowrap; }
+    details:not([open]) .lemma { display: none; }
+    details[open] .brief { display: none; }
+    .brief { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .why { font-size: 13px; margin-bottom: 4px; }
     h2 { display: inline; margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; }
     .lemma, .kind, .note, footer { color: var(--muted); }
-    .lemma { margin-left: 8px; }
+    section .lemma { margin-left: 8px; }
     .entry { margin-top: 6px; }
     .kind { font-size: 13px; }
     .labels { font-size: 13px; color: var(--accent); }
@@ -81,21 +91,71 @@
     return [list, more];
   }
 
-  function drawEntry(entry, isExpression) {
+  const posName = (reading) => (reading.lemma.includes(" ") ? "expression" : POS[reading.pos] ?? reading.pos);
+
+  function drawLabels({ labels, fitting = labels.length }) {
+    const line = element("div", "labels", labels.slice(0, fitting).join(" · "));
+    if (fitting < labels.length) {
+      line.append(element("span", "kind", ` (could also be ${labels.slice(fitting).join(" · ")})`));
+    }
+    return line;
+  }
+
+  // Everything about one reading, except its heading.
+  function drawDetails(reading, word) {
+    const { info, labels, meanings, base, baseMeanings } = reading;
     // весь is masculine but its form всё is neuter. When the form's own gender
     // is listed below, showing the dictionary form's gender would only confuse.
-    const hasGender = entry.labels.some((label) => /masculine|feminine|neuter/.test(label));
-    const info = entry.info.filter((code) => !(hasGender && ["m", "f", "n"].includes(code)));
-    const kind = [isExpression && "expression", POS[entry.pos] ?? entry.pos, ...info.map((code) => INFO[code] ?? code)];
+    const hasGender = labels.some((label) => /masculine|feminine|neuter/.test(label));
+    const shownInfo = info.filter((code) => !(hasGender && ["m", "f", "n"].includes(code)));
+    const kind = [posName(reading), ...shownInfo.map((code) => INFO[code] ?? code)];
     const box = element("div", "entry", element("div", "kind", kind.filter(Boolean).join(", ")));
-    if (entry.labels.length) box.append(element("div", "labels", entry.labels.join(" · ")));
-    if (entry.meanings.length) box.append(...meaningList(entry.meanings));
+    if (labels.length) box.append(drawLabels(reading));
+    if (meanings.length) box.append(...meaningList(meanings));
     else box.append(element("p", "note", "No English meaning in the dictionary."));
-    if (entry.baseMeanings?.length) {
-      const text = entry.baseMeanings.slice(0, MEANINGS_SHOWN).join("; ");
-      box.append(element("p", "", russian("b", "", entry.base), `: ${text}`));
+    if (baseMeanings.length) {
+      const text = baseMeanings.slice(0, MEANINGS_SHOWN).join("; ");
+      box.append(element("p", "", russian("b", "", base), `: ${text}`));
     }
+    if (reading.forms.some((form) => /ё/i.test(form)) && !/ё/i.test(word.normalize("NFC"))) {
+      box.append(element("p", "note", "The text may have е where this word has ё."));
+    }
+    if (reading.forms.some(stressMissing)) box.append(element("p", "note", "Stress not recorded."));
     return box;
+  }
+
+  // One reading as a line that unfolds. Readings share a `name`, which makes the
+  // browser close one when another opens.
+  function drawReading(reading, word) {
+    const { forms, lemma, meanings } = reading;
+    const heading = russian("h2", "", forms.join(" / "));
+    const summary = element("summary", "", heading);
+    if (!forms.includes(lemma)) summary.append(russian("span", "lemma", `from ${lemma}`));
+    const brief = [posName(reading), meanings[0]].filter(Boolean).join(" · ");
+    summary.append(element("span", "brief", brief));
+    const details = element("details", "", summary, drawDetails(reading, word));
+    details.name = "reading";
+    return details;
+  }
+
+  function drawReadings(readings, word, startOpen) {
+    const drawn = readings.map((reading) => drawReading(reading, word));
+    if (startOpen) drawn[0].open = true;
+    if (readings.length > 1) {
+      const { likely, reason } = readings[0];
+      const text = likely ? `Likely${reason ? `: ${reason}` : ""}` : "The context doesn't settle which one this is.";
+      drawn[0].querySelector(".entry").prepend(element("div", "why", text));
+    }
+    const extra = drawn.slice(READINGS_SHOWN);
+    if (!extra.length) return drawn;
+    for (const item of extra) item.hidden = true;
+    const more = element("button", "more", `${extra.length} less likely`);
+    more.type = "button";
+    more.addEventListener("click", () => {
+      for (const item of extra) item.hidden = false;
+      more.remove();
+    });
+    return [...drawn, more];
   }
 
   function stressMissing(form) {
@@ -105,37 +165,29 @@
     });
   }
 
-  function drawGroup(group, word) {
-    const section = element("section", "", russian("h2", "", group.form));
-    if (group.lemma !== group.form) section.append(russian("span", "lemma", `from ${group.lemma}`));
-    if (/ё/i.test(group.form) && !/ё/i.test(word.normalize("NFC"))) {
-      section.append(element("p", "note", "The text may have е where this word has ё."));
-    }
-    if (stressMissing(group.form)) section.append(element("p", "note", "Stress not recorded."));
-    section.append(...group.entries.map((entry) => drawEntry(entry, group.lemma.includes(" "))));
-    return section;
-  }
-
-  function drawAnswer({ word, expression, groups }) {
+  function drawAnswer({ word, expression, readings }) {
     const isPhrase = /\s/.test(word);
-    if (!groups.length && !expression) {
+    if (!readings.length && !expression) {
       const advice = isPhrase
         ? "This expression isn't in the dictionary. Try its words one at a time."
         : "Not found in the dictionary.";
       return [russian("h2", "", word), element("p", "note", advice)];
     }
-    const all = [...(expression?.groups ?? []), ...groups];
-    const sources = new Set(all.flatMap((g) => g.entries.map((e) => e.source)));
-    const names = [sources.has("wiktionary") && "Wiktionary", sources.has("openrussian") && "OpenRussian"];
-    const credit = `${names.filter(Boolean).join(" and ")}, CC BY-SA 4.0`;
-    const sections = groups.map((g) => drawGroup(g, word));
-    if (expression) {
-      const drawn = expression.groups.map((g) => drawGroup(g, expression.word));
-      for (const section of drawn) section.className = "expression";
-      sections.unshift(...drawn);
-      if (!groups.length && !isPhrase) sections.push(element("section", "note", `${word} isn't in the dictionary by itself.`));
+    const parts = [];
+    for (const reading of expression?.readings ?? []) {
+      const section = element("section", "", russian("h2", "", reading.forms.join(" / ")));
+      if (!reading.forms.includes(reading.lemma)) section.append(russian("span", "lemma", `from ${reading.lemma}`));
+      section.append(drawDetails(reading, expression.word));
+      parts.push(section);
     }
-    return [...sections, element("footer", "", credit)];
+    // With an expression, its meaning comes first and the single word stays folded.
+    if (readings.length) parts.push(...drawReadings(readings, word, !expression));
+    else if (!isPhrase) parts.push(element("p", "note", `${word} isn't in the dictionary by itself.`));
+
+    const sources = new Set([...(expression?.readings ?? []), ...readings].map((r) => r.source));
+    const names = [sources.has("wiktionary") && "Wiktionary", sources.has("openrussian") && "OpenRussian"];
+    parts.push(element("footer", "", `${names.filter(Boolean).join(" and ")}, CC BY-SA 4.0`));
+    return parts;
   }
 
   // Below the word if it fits there, otherwise above it, and never off screen.

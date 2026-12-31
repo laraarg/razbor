@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from builder import openrussian, wiktionary
+from builder.frequency import add_counts
 from builder.lexeme import Lexeme
 from builder.merge import merge
 from builder.shards import split
@@ -74,6 +75,14 @@ class WiktionaryTest(unittest.TestCase):
         self.assertEqual(he.forms, {"него́": ["genitive"]})
         self.assertEqual(orphans, 1)
         self.assertEqual(words[-1].meanings, ["genitive of икс"])
+
+
+class FrequencyTest(unittest.TestCase):
+    def test_counts_by_part_of_speech(self):
+        words = [lexeme("стать", "verb"), lexeme("стать", "noun"), lexeme("весь", "det")]
+        add_counts(words, {("стать", "verb"): 9, ("весь", "det"): 2, ("весь", "pron"): 3} | {
+            ("стать", "noun"): 0})
+        self.assertEqual([word.seen for word in words], [9, 0, 5])
 
 
 class OpenRussianTest(unittest.TestCase):

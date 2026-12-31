@@ -24,6 +24,23 @@ export function findShard(manifest, word) {
   return null;
 }
 
+// Each file's forms by their search spelling. Made once per file, because one
+// lookup also needs the neighbouring words. A WeakMap forgets unused files.
+const indexes = new WeakMap();
+function formsIn(shard) {
+  if (indexes.has(shard)) return indexes.get(shard);
+  const index = new Map();
+  for (const lexeme of shard) {
+    for (const [form, ...labelIds] of lexeme.forms) {
+      const key = normalize(form);
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push({ form, labelIds, lexeme });
+    }
+  }
+  indexes.set(shard, index);
+  return index;
+}
+
 // Returns every possible reading of the word: one per lexeme and stress.
 export function findReadings(manifest, shard, word) {
   const key = normalize(word);
@@ -31,13 +48,10 @@ export function findReadings(manifest, shard, word) {
   // did mean ё, so все is then not a match.
   const exact = /ё/i.test(word.normalize("NFC")) ? withoutStress(word) : null;
   const readings = [];
-  for (const lexeme of shard) {
-    for (const [form, ...labelIds] of lexeme.forms) {
-      if (normalize(form) !== key) continue;
-      if (exact && withoutStress(form) !== exact) continue;
-      const labels = labelIds.map((id) => manifest.labels[id]).filter(Boolean);
-      readings.push({ form, labels, lexeme });
-    }
+  for (const { form, labelIds, lexeme } of formsIn(shard).get(key) ?? []) {
+    if (exact && withoutStress(form) !== exact) continue;
+    const labels = labelIds.map((id) => manifest.labels[id]).filter(Boolean);
+    readings.push({ form, labels, lexeme });
   }
   return readings.filter((reading) => !isCoveredByParticiple(reading, readings));
 }

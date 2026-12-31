@@ -138,9 +138,12 @@ try {
   await check("our own font is used", async () => {
     assert.ok(await page.run(`[...document.fonts].some((f) => f.family.includes("Russian Reader") && f.status === "loaded")`));
   });
-  await check("все: four groups", async () => {
-    await expectText("#all", "все", "всё", "from весь");
-    assert.equal(await page.run(`${POPUP}.shadowRoot.querySelectorAll("section").length`), 4);
+  await check("все: one reading open, the others folded; opening one closes the other", async () => {
+    await expectText("#all", "все", "всё");
+    const open = () => page.run(`[...${POPUP}.shadowRoot.querySelectorAll("details")].map((d) => d.open).join()`);
+    assert.match(await open(), /^true(,false)+$/);
+    await page.run(`${POPUP}.shadowRoot.querySelectorAll("summary")[1].click()`);
+    assert.match(await open(), /^false,true(,false)+$/);
     await screenshot("all");
   });
   await check("шел: found as шёл, and says so", () => expectText("#went", "шёл", "from идти́", "may have е"));
@@ -150,6 +153,7 @@ try {
   await check("unknown word: says not found", () => expectText("#unknown", "Not found"));
   await check("Добро пожаловать: found from one word", async () => {
     await expectText("#welcome1", "добро́ пожа́ловать", "expression", "welcome!");
+    assert.equal(await page.run(`${POPUP}.shadowRoot.querySelectorAll("details[open]").length`), 0);
     await screenshot("welcome");
   });
   await check("popup stays on screen near the edge", async () => {

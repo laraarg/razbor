@@ -82,7 +82,8 @@ def head_forms(head, pos, has_table):
         if not has_table and "adjective" not in tags:
             if pos in ("noun", "name") and tags <= {"genitive", "nominative", "plural"}:
                 kept = tags
-            elif pos in ADJECTIVE_LIKE and tags <= HEAD_GENDER_FORMS:
+            # Not for pronouns: она is listed beside он, but is another word.
+            elif pos in ADJECTIVE_LIKE - {"pron"} and tags <= HEAD_GENDER_FORMS:
                 kept = tags
         if not kept:
             continue

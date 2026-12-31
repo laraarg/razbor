@@ -8,6 +8,7 @@
   "scripts": {
     "download": "python3 -m builder.download",
     "build": "python3 -m builder.build",
+    "score": "node tests/score.mjs",
     "test": "python3 -m unittest discover -s tests && node --test tests/*.test.js",
     "test:browser": "node tests/browser/run.mjs brave-browser && node tests/browser/run.mjs google-chrome"
   }

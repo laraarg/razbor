@@ -1,0 +1,190 @@
+// Orders the readings of a word by how well they fit the words around it.
+//
+// Each rule below gives a reading points, and the total decides the order. The
+// rules are simple on purpose, so that the popup can say why a reading is on
+// top. `npm run score` measures how often the top reading is right.
+
+// Which cases can follow each preposition.
+const CASES_AFTER = {};
+for (const [cases, words] of [
+  ["genitive", "без безо для до из изо от ото у около возле вокруг кроме после против среди вместо ради мимо вдоль внутри вне из-за из-под близ накануне относительно путем посредством ввиду вследствие насчет"],
+  ["dative", "к ко благодаря согласно вопреки навстречу"],
+  ["accusative", "через сквозь про спустя"],
+  ["instrumental", "над надо перед передо"],
+  ["prepositional", "при"],
+  ["accusative prepositional locative", "в во на о об обо"],
+  ["accusative instrumental", "за под подо"],
+  ["genitive instrumental", "с со между"],
+  ["dative prepositional accusative", "по"],
+]) {
+  for (const word of words.split(" ")) CASES_AFTER[word] = cases.split(" ");
+}
+const TWO_TO_FOUR = new Set("два две три четыре оба обе полтора полторы".split(" "));
+const MANY = new Set("пять шесть семь восемь девять десять сто много мало немного несколько сколько столько большинство".split(" "));
+const PERSON = {
+  я: "first-person singular", ты: "second-person singular", мы: "first-person plural",
+  вы: "second-person plural", он: "third-person singular", она: "third-person singular",
+  оно: "third-person singular", они: "third-person plural",
+};
+const BEFORE_INFINITIVE = new Set("стать мочь хотеть начать начинать продолжать должен уметь решить пытаться нужно можно надо нельзя".split(" "));
+
+const POSSESSIVE = new Set(["его́", "её", "их"]); // his, her, their
+
+const CASES = ["nominative", "genitive", "partitive", "dative", "accusative", "instrumental", "prepositional", "locative"];
+const GENDERS = ["masculine", "feminine", "neuter"];
+const ADJECTIVE_LIKE = new Set(["adj", "det", "participle", "num"]);
+const NOUN_LIKE = new Set(["noun", "name", "pron"]);
+const OLD = /^\((?:[^)]*, )?(?:archaic|dated|historical|obsolete|rare)\b/;
+
+const has = (label, tag) => label.split(" ").includes(tag);
+const casesOf = (label) => CASES.filter((name) => has(label, name));
+const plain = (text) => text.replaceAll("\u0301", "").toLowerCase().replaceAll("ё", "е");
+
+function isFinite(label) {
+  return /person|past/.test(label) && !/participle|imperative/.test(label);
+}
+
+// Do an adjective and a noun have the same case, number and gender?
+function agree(adjective, noun, nounInfo) {
+  if (!casesOf(adjective).some((name) => has(noun, name))) return false;
+  if (has(noun, "plural")) return has(adjective, "plural") || !GENDERS.some((g) => has(adjective, g));
+  if (has(adjective, "plural")) return false;
+  const gender = { m: "masculine", f: "feminine", n: "neuter" }[nounInfo?.find((i) => "mfn".includes(i))];
+  const genders = GENDERS.filter((g) => has(adjective, g));
+  return !gender || !genders.length || genders.includes(gender);
+}
+
+const agreesWithNoun = (label, readings) => readings.some((r) =>
+  NOUN_LIKE.has(r.lexeme.pos) && r.labels.some((noun) => agree(label, noun, r.lexeme.info)));
+const agreesWithAdjective = (label, info, readings) => readings.some((r) =>
+  ADJECTIVE_LIKE.has(r.lexeme.pos) && r.labels.some((adjective) => agree(adjective, label, info)));
+
+// How plausible a reading is before looking at its neighbours.
+function usualness({ lexeme, form }, { word, startsSentence, sentenceHasYo }) {
+  const { pos, seen, meanings } = lexeme;
+  const points = [];
+  if (seen) points.push([1.2 * Math.log10(1 + seen), "it's used more often"]);
+  if (meanings.length && meanings.every((text) => OLD.test(text))) points.push([-3]);
+  else if (OLD.test(meanings[0] ?? "")) points.push([-1]);
+  if (!meanings.length) points.push([-0.5]);
+  if (pos === "name") {
+    const capital = /^[А-ЯЁ]/.test(word);
+    points.push(capital && !startsSentence ? [3, "it has a capital letter"] : [capital ? 0 : -5]);
+  }
+  if (pos === "intj") points.push([-2]);
+  if (pos === "noun" && plain(form).length === 1) points.push([-5]);
+  if (sentenceHasYo && !/ё/i.test(form)) points.push([2, "this text writes ё where it's needed"]);
+  return points;
+}
+
+// Points for one grammatical label of a reading, such as "genitive singular".
+function fit(label, { lexeme }, { before, after }) {
+  const { pos, info } = lexeme;
+  const points = [];
+  const [previous] = before;
+  const [next] = after;
+  const nounLike = NOUN_LIKE.has(pos);
+  const adjectiveLike = ADJECTIVE_LIKE.has(pos) && !has(label, "short-form") && !has(label, "comparative");
+  const cases = casesOf(label);
+
+  // In "без моей руки", the preposition is a few words back.
+  let distance = before.findIndex((item) => CASES_AFTER[item.word]);
+  const between = before.slice(0, Math.max(0, distance));
+  if (!between.every((item) => item.readings.some((r) => ADJECTIVE_LIKE.has(r.lexeme.pos)))) distance = -1;
+  if (distance >= 0) {
+    const { word } = before[distance];
+    if (cases.some((name) => CASES_AFTER[word].includes(name))) points.push([4, `it fits after “${word}”`]);
+    else if (distance === 0 || nounLike) points.push([-4]);
+  } else if (cases.length && cases.every((name) => name === "prepositional" || name === "locative")) {
+    points.push([-4]); // these cases always need a preposition
+  }
+
+  if (previous && nounLike) {
+    if (TWO_TO_FOUR.has(previous.word)) {
+      points.push(/genitive.*singular/.test(label) ? [4, `it fits after “${previous.word}”`] : [-1]);
+    } else if (MANY.has(previous.word)) {
+      points.push(has(label, "genitive") ? [3, `it fits after “${previous.word}”`] : [-1]);
+    } else if (agreesWithAdjective(label, info, previous.readings)) {
+      points.push([2, `it matches “${previous.word}”`]);
+    } else if (distance < 0 && has(label, "genitive") && previous.readings.some((r) => r.lexeme.pos === "noun")) {
+      points.push([1.5, `it follows the noun “${previous.word}”`]);
+    }
+    if (previous.word === "нет" && has(label, "genitive")) points.push([2, "it fits after “нет”"]);
+  }
+  if (nounLike && distance < 0) {
+    const afterVerb = previous?.readings.some((r) => r.lexeme.pos === "verb");
+    if (has(label, afterVerb ? "accusative" : "nominative")) points.push([0.7]);
+  }
+  if (next && adjectiveLike && agreesWithNoun(label, next.readings)) {
+    points.push([2.5, `it matches “${next.word}”`]);
+  }
+
+  if (POSSESSIVE.has(lexeme.lemma)) {
+    const owned = after.slice(0, 2).find((item) => item.readings.some((r) => r.lexeme.pos === "noun"));
+    points.push(owned ? [4, `it can belong with “${owned.word}”`] : [-2]);
+  }
+
+  if (pos === "verb") {
+    if (has(label, "infinitive")) points.push([0.7]);
+    if (isFinite(label)) {
+      const subject = before.slice(0, 2).find((item) => PERSON[item.word]);
+      if (subject) {
+        const [person, number] = PERSON[subject.word].split(" ");
+        const matches = has(label, number) && (has(label, "past") || has(label, person));
+        points.push(matches ? [2.5, `it matches “${subject.word}”`] : [-2]);
+      } else if (previous?.readings.some((r) => ["noun", "name"].includes(r.lexeme.pos) && r.labels.some((noun) =>
+        has(noun, "nominative") && has(label, has(noun, "plural") ? "plural" : "singular")))) {
+        points.push([1, `“${previous.word}” can be its subject`]);
+      }
+    }
+    if (/imperative/.test(label)) points.push([-1.5]);
+    if (/participle/.test(label)) points.push([-1.5]);
+    if (previous?.word === "не") points.push([1, "it follows “не”"]);
+    if (BEFORE_INFINITIVE.has(plain(lexeme.lemma)) && next?.readings.some((r) => r.labels.includes("infinitive"))) {
+      points.push([2, `“${next.word}” can follow it`]);
+    }
+  }
+  if (has(label, "short-form")) points.push([-0.5]);
+  if (pos === "adv" && [previous, next].some((item) => item?.readings.some((r) => r.lexeme.pos === "verb"))) {
+    const beforeInfinitive = next?.readings.some((r) => r.labels.includes("infinitive"));
+    points.push([beforeInfinitive ? 1.5 : 1, "it's next to a verb"]);
+  }
+  return points;
+}
+
+const total = (points) => points.reduce((sum, [value]) => sum + value, 0);
+const CLEAR_LEAD = 1.5;
+
+// `context` has the word itself, its neighbours (nearest first, each with its own
+// readings) and two facts about the sentence. Adds to each reading: its score,
+// its labels sorted by fit, and how many of those fit best.
+export function rankReadings(readings, context) {
+  const ranked = readings.map((reading) => {
+    const base = usualness(reading, context);
+    const labels = (reading.labels.length ? reading.labels : [""])
+      .map((label) => ({ label, points: fit(label, reading, context) }))
+      .sort((a, b) => total(b.points) - total(a.points));
+    const best = total(labels[0].points);
+    return {
+      ...reading,
+      labels: reading.labels.length ? labels.map((item) => item.label) : [],
+      fitting: labels.filter((item) => total(item.points) === best).length,
+      points: [...base, ...labels[0].points],
+      score: total(base) + best,
+    };
+  });
+  // sort() keeps the dictionary's order for equal scores.
+  ranked.sort((a, b) => b.score - a.score);
+
+  const [first, second] = ranked;
+  if (second) {
+    // Name the strongest clue that the runner-up doesn't have as strongly.
+    const others = new Map(second.points.map(([value, reason]) => [reason, value]));
+    const clues = first.points
+      .filter(([value, reason]) => reason && value - (others.get(reason) ?? 0) > 0.5)
+      .sort((a, b) => b[0] - a[0]);
+    first.likely = first.score - second.score >= CLEAR_LEAD;
+    if (first.likely && clues.length) first.reason = clues[0][1];
+  }
+  return ranked;
+}

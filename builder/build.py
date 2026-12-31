@@ -12,8 +12,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from . import openrussian, shards, wiktionary
+from .frequency import add_counts, count_words
 from .merge import merge
-from .paths import DATA, REPORT, SOURCES
+from .paths import CACHE, DATA, REPORT, SOURCES
 from .text import normalize, stress_known
 
 
@@ -56,6 +57,7 @@ def main():
     orphans = wiktionary.attach_pointers(lexemes, pointers)
     for lexeme in lexemes:
         lexeme.drop_unstressed_copies()
+    add_counts(lexemes, count_words(CACHE / "gsd" / "ru_gsd-ud-train.conllu"))
     done("merged")
     sources = {path.name: fingerprint(path) for path in sorted(SOURCES.glob("*.*"))}
     files = shards.write(lexemes, DATA, sources)
