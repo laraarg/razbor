@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- The letter Р, for разбор ("taking apart"), taken apart. -->
+  <rect x="3" y="3" width="122" height="122" rx="26" fill="#fff" stroke="#0039a6" stroke-width="6"/>
+  <path d="M30 20h20v88h-20z" fill="#0039a6"/>
+  <path d="M60 20h12a29 29 0 0 1 0 58h-12v-19h11a10 10 0 0 0 0-20h-11z" fill="#d52b1e"/>
+</svg>
