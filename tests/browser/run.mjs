@@ -234,6 +234,48 @@ try {
     await menuMessage();
     assert.ok((await waitForPopup()).includes("Select a Russian word"));
   });
+  await check("toolbar button: marks the page, and a second click restores it exactly", async () => {
+    await close();
+    const click = () => worker.run(`(async () => {
+      // The extension may not read addresses, so find the tab that answers.
+      for (const tab of await chrome.tabs.query({})) {
+        const state = await chrome.tabs.sendMessage(tab.id, { type: "is-page-stressed" }, { frameId: 0 }).catch(() => null);
+        if (state !== null) chrome.action.onClicked.dispatch(tab);
+      }
+    })()`);
+    const content = () => page.run("document.body.innerHTML");
+    const text = (selector) => page.run(`document.querySelector("${selector}").textContent`);
+    const until = async (condition) => {
+      for (let i = 0; i < 150 && !(await page.run(condition)); i++) await sleep(20);
+      assert.ok(await page.run(condition), condition);
+    };
+    const original = await content();
+    await click();
+    await until(`document.querySelector("#reads").textContent === "чита́ю"`);
+    assert.equal(await text("#went"), "шёл");
+    assert.equal(await text("#lock2"), "замок"); // ambiguous, so not guessed
+    assert.equal(await text("#unknown"), "абракадабрище");
+    assert.equal(await text("#code"), "книга");
+    assert.equal(await text("#ukrainian"), "книга");
+    assert.equal(await page.run(`document.querySelector("#box").value`), "книга");
+    await until(`document.querySelector("iframe").contentDocument.querySelector("#framed").textContent === "деньги" ||
+      document.querySelector("iframe").contentDocument.querySelector("#framed").textContent === "де́ньги"`);
+    await until(`CSS.highlights.get("russian-reader-ambiguous")?.size > 2`);
+    await page.run("scrollTo(0, 0)");
+    await screenshot("page");
+
+    // Looking up words still works, and text added later is marked too.
+    await expectText("#reads", "чита́ю", "to read");
+    await close();
+    await page.run(`document.querySelector("#later").textContent = "новая книга"`);
+    await until(`document.querySelector("#later").textContent === "но́вая кни́га"`);
+    await page.run(`document.querySelector("#later").textContent = ""`);
+    await sleep(400);
+
+    await click();
+    await until(`document.querySelector("#reads").textContent === "читаю"`);
+    assert.equal(await content(), original);
+  });
   await check("speed", async () => {
     const times = [];
     for (const selector of ["#lock", "#all", "#corner", "#participle", "#went"]) {

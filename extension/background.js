@@ -1,6 +1,7 @@
 // The extension's background script. It owns the dictionary: pages send it a
 // word, and it answers with the readings. Nothing is ever sent to the internet.
 import { answer } from "./answer.js";
+import { stressWords } from "./stress.js";
 
 const MENU_ID = "look-up";
 const MAX_FILES_IN_MEMORY = 40;
@@ -34,6 +35,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     readFont().then(sendResponse, () => sendResponse(null));
     return true;
   }
+  if (message.type === "stress") {
+    stressWords(message.words, loadJson).then(sendResponse, () => sendResponse(null));
+    return true;
+  }
   if (message.type !== "look-up") return;
   answer(message, loadJson).then(sendResponse, (error) => {
     console.error(error);
@@ -41,6 +46,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   });
   return true; // keeps the channel open until the answer is ready
 });
+
+// The toolbar button. The main page decides between on and off, so that frames
+// inside the page can't end up doing the opposite.
+export async function togglePageStress(tab) {
+  const button = (text, title) => Promise.all([
+    chrome.action.setBadgeText({ tabId: tab.id, text }),
+    chrome.action.setTitle({ tabId: tab.id, title }),
+  ]);
+  try {
+    const on = !(await chrome.tabs.sendMessage(tab.id, { type: "is-page-stressed" }, { frameId: 0 }));
+    await chrome.tabs.sendMessage(tab.id, { type: "stress-page", on });
+    await button(on ? "on" : "", `${on ? "Hide" : "Show"} stress marks on this page`);
+  } catch {
+    // A browser page, or one opened before the extension was installed.
+    await button("!", "Doesn't work here. If this is a normal page, reload it and try again.");
+  }
+}
+chrome.action.onClicked.addListener(togglePageStress);
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({

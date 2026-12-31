@@ -23,6 +23,9 @@ Then load it in Brave (or Chrome):
 Hold Alt and double-click a Russian word. Or select a word, right-click it and
 choose "Look up". That also works for expressions, such as Добро пожаловать. Escape closes the popup.
 
+Click the extension's toolbar button to show stress marks on the whole page, and
+again to remove them. Words with a dotted underline have several possible stresses.
+
 After changing the code, press the reload arrow on the extension's card, then
 reload the page. `npm run test:browser` tries it in both browsers.
 
@@ -46,6 +49,8 @@ To measure how often the likeliest reading is the right one:
 - `extension/` is what the browser loads.
   - `content.js` runs in each page and notices the double-click. `word.js` works
     out which word was meant, and `popup.js` draws the answer.
+  - `page-stress.js` adds stress marks to the whole page, and `stress.js` decides
+    which ones.
   - `background.js` keeps the dictionary and answers the pages' questions.
     `lookup.js` finds the readings and `answer.js` groups them for the popup.
     `expressions.js` spots expressions of several words around the one looked up.

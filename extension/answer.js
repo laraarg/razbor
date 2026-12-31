@@ -8,8 +8,9 @@ import { buildTables } from "./tables.js";
 
 // `words` are the candidates for one word, such as "кто-то" and then "кто".
 // `before` and `after` are the text around it. If the reader selected several
-// words, `phrase` has them all and `words` is empty.
-export async function answer({ words = [], phrase = "", before = "", after = "" }, loadJson) {
+// words, `phrase` has them all and `words` is empty. `yoAdded` means that we put
+// the page's ё letters there ourselves, so they say nothing about its author.
+export async function answer({ words = [], phrase = "", before = "", after = "", yoAdded = false }, loadJson) {
   const candidates = phrase ? expressionsWithin(phrase) : expressionsAround(before, words[0], after);
   const expression = await firstFound(candidates, loadJson);
   if (expression) expression.readings = await describe(expression.readings, loadJson);
@@ -17,7 +18,7 @@ export async function answer({ words = [], phrase = "", before = "", after = "" 
 
   const found = await firstFound(words, loadJson);
   if (!found) return { word: words[0], expression, readings: [] };
-  const context = await readContext({ word: found.word, before, after }, loadJson);
+  const context = await readContext({ word: found.word, before, after, yoAdded }, loadJson);
   const ranked = rankReadings(found.readings, context);
   return { word: found.word, expression, readings: await describe(ranked, loadJson) };
 }

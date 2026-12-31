@@ -19,6 +19,7 @@
       [answer] = await Promise.all([
         chrome.runtime.sendMessage({
           type: "look-up", words, phrase, ...RussianReader.textAround(selection),
+          yoAdded: RussianReader.isPageStressed(),
         }),
         RussianReader.loadFont(),
       ]);

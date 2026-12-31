@@ -32,7 +32,9 @@ function formsIn(shard) {
   const index = new Map();
   for (const lexeme of shard) {
     for (const [form, ...labelIds] of lexeme.forms) {
-      const key = normalize(form);
+      // The builder has already tidied these forms, so this much is enough. It's
+      // several times faster than normalize(), which matters for whole pages.
+      const key = form.replaceAll("\u0301", "").toLowerCase().replaceAll("ё", "е");
       if (!index.has(key)) index.set(key, []);
       index.get(key).push({ form, labelIds, lexeme });
     }

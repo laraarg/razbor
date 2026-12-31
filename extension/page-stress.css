@@ -1,0 +1,4 @@
+/* Words whose stress depends on the meaning: look them up to see the options. */
+::highlight(russian-reader-ambiguous) {
+  text-decoration: underline dotted #c8553d;
+}
