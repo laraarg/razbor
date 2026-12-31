@@ -47,4 +47,5 @@ match. Both are tested against `tests/normalize-cases.json`.
 
 ## Licenses
 
+Font: Noto Sans, SIL Open Font License (`extension/font/OFL.txt`).
 Code: MIT (`LICENSE`). Dictionary files: CC BY-SA 4.0 (`DATA-LICENSE.md`).

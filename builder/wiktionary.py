@@ -93,15 +93,18 @@ def head_forms(head, pos, has_table):
 
 
 def headline(entry):
-    """Read "замо́к • (zamók) m inan (...)" into its lemma and grammar info."""
+    """Read "замо́к • (zamók) m inan (...)" into its lemmas and grammar info.
+
+    There are several lemmas if the stress varies, as in "добро́ or до́бро • ...".
+    """
     templates = entry.get("head_templates") or [{}]
     text = templates[0].get("expansion", "")
     left, _, right = text.partition(" • ")
-    lemma = clean(left) if right else None
-    if not lemma or normalize(lemma) != normalize(entry["word"]):
-        lemma = clean(entry["word"])
+    options = [clean(part) for part in re.split(r" or |, ", left)] if right else []
+    lemmas = [lemma for lemma in dict.fromkeys(options)
+              if lemma and normalize(lemma) == normalize(entry["word"])]
     after = re.sub(r"^\([^)]*\)\s*", "", right).split("(")[0]
-    return lemma, [part for part in after.split() if part in INFO]
+    return lemmas or [clean(entry["word"])], [part for part in after.split() if part in INFO]
 
 
 def meaning_text(sense):
@@ -120,7 +123,7 @@ def read_entry(line):
     entry = json.loads(line)
     if entry["pos"] in SKIPPED_POS or not clean(entry["word"]):
         return None, None
-    lemma, info = headline(entry)
+    lemmas, info = headline(entry)
     senses = [s for s in entry.get("senses", [])
               if s.get("glosses") and not is_respelling(s, entry["word"])]
     real = [s for s in senses if not s.get("form_of")]
@@ -130,10 +133,13 @@ def read_entry(line):
     word = pointer = None
     if real:
         meanings = list(dict.fromkeys(meaning_text(s) for s in real))
-        lexeme = Lexeme(lemma, entry["pos"], "wiktionary", meanings, info)
+        lexeme = Lexeme(lemmas[0], entry["pos"], "wiktionary", meanings, info)
+        if len(lemmas) > 1 and not cells:
+            for lemma in lemmas:
+                lexeme.add_form(lemma, "")
         word = (lexeme, head, cells, entry.get("etymology_number"))
     if pointing:
-        pointer = (lemma, entry["pos"], pointing, cells, info)
+        pointer = (lemmas, entry["pos"], pointing, cells, info)
     return word, pointer
 
 
@@ -188,7 +194,8 @@ def add_participles(lexemes, pointers):
     Returns the pointers that are left.
     """
     participles, left = {}, []
-    for form, pos, senses, cells, info in pointers:
+    for lemmas, pos, senses, cells, info in pointers:
+        form = lemmas[0]
         others = []
         for sense in senses:
             if "participle" not in sense.get("tags", []) or not cells:
@@ -202,7 +209,7 @@ def add_participles(lexemes, pointers):
                     lexeme.add_form(cell, label)
                 participles[form, base] = lexeme
         if others:
-            left.append((form, pos, others, info))
+            left += [(form, pos, others, info) for form in lemmas]
     lexemes.extend(participles.values())
     return left
 

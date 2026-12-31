@@ -53,6 +53,12 @@ class WiktionaryTest(unittest.TestCase):
         self.assertEqual(list(wiktionary.head_forms(head, "adj", True)),
                          [("краси́вее", "comparative"), ("покраси́вее", "comparative")])
 
+    def test_both_stresses_are_kept(self):
+        entry = {"word": "добро", "pos": "adv", "senses": [{"glosses": ["kindly"]}],
+                 "head_templates": [{"expansion": "добро́ or до́бро • (dobró or dóbro)"}]}
+        word, _ = wiktionary.read_entry(json.dumps(entry))
+        self.assertEqual(list(word[0].forms), ["добро́", "до́бро"])
+
     def test_pointer_is_attached_or_kept(self):
         he = lexeme("он", "pron")
         words = [he]

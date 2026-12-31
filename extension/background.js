@@ -21,7 +21,19 @@ function loadJson(name) {
   return loaded;
 }
 
+// Pages receive the font as text, because messages can't carry raw bytes.
+// Loading it by address instead would let any website detect the extension.
+async function readFont() {
+  const response = await fetch(chrome.runtime.getURL("font/noto-sans.woff2"));
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === "font") {
+    readFont().then(sendResponse, () => sendResponse(null));
+    return true;
+  }
   if (message.type !== "look-up") return;
   answer(message.words, loadJson).then(sendResponse, (error) => {
     console.error(error);

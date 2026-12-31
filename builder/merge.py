@@ -36,7 +36,9 @@ def merge(main, extra):
             continue
 
         counts["already known"] += 1
-        agreeing = [m for m in matches if m.lemma.lower() == lexeme.lemma.lower()]
+        # A word can have two correct stresses, so look at its forms as well.
+        agreeing = [m for m in matches
+                    if lexeme.lemma.lower() in {f.lower() for f in [m.lemma, *m.forms]}]
         if not agreeing:
             if stress_known(lexeme.lemma) and all(stress_known(m.lemma) for m in matches):
                 disagreements.append((lexeme.pos, lexeme.lemma, sorted({m.lemma for m in matches})))

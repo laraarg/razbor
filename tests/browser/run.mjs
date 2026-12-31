@@ -135,6 +135,9 @@ try {
     assert.equal(style[0], false);
     assert.notEqual(style[1], "rgb(0, 255, 0)");
   });
+  await check("our own font is used", async () => {
+    assert.ok(await page.run(`[...document.fonts].some((f) => f.family.includes("Russian Reader") && f.status === "loaded")`));
+  });
   await check("все: four groups", async () => {
     await expectText("#all", "все", "всё", "from весь");
     assert.equal(await page.run(`${POPUP}.shadowRoot.querySelectorAll("section").length`), 4);

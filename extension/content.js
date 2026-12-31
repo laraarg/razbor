@@ -15,7 +15,10 @@
     const request = ++latest;
     let answer;
     try {
-      answer = await chrome.runtime.sendMessage({ type: "look-up", words });
+      [answer] = await Promise.all([
+        chrome.runtime.sendMessage({ type: "look-up", words }),
+        RussianReader.loadFont(),
+      ]);
     } catch {
       // Happens in tabs that were already open when the extension was updated.
       answer = { error: "Russian Reader was updated. Reload this page to use it." };

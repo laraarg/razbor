@@ -19,7 +19,7 @@
       --line: light-dark(#d9dde2, #45423e); --accent: light-dark(#9a3324, #f0a08f);
       box-sizing: border-box; width: min(360px, calc(100vw - 16px)); max-height: min(420px, calc(100vh - 16px));
       overflow: auto; overscroll-behavior: contain; padding: 12px 14px;
-      font: 14px/1.45 system-ui, sans-serif; text-align: left; color: var(--text);
+      font: 14px/1.45 "Russian Reader Noto Sans", "Noto Sans", sans-serif; text-align: left; color: var(--text);
       background: light-dark(#fff, #262422); border: 1px solid var(--line); border-radius: 8px;
       box-shadow: 0 6px 24px rgb(0 0 0 / .22);
     }
@@ -41,6 +41,18 @@
   `;
 
   let host = null;
+  let font = null;
+
+  // Many fonts put the stress mark in the wrong place, so we bring our own.
+  // It's loaded once per page, at the first lookup.
+  RussianReader.loadFont = () => {
+    font ??= chrome.runtime.sendMessage({ type: "font" }).then(async (text) => {
+      const bytes = Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
+      const face = new FontFace("Russian Reader Noto Sans", bytes, { weight: "400 600" });
+      document.fonts.add(await face.load());
+    }).catch(() => {}); // without it, the popup still works in another font
+    return font;
+  };
 
   function element(tag, className, ...children) {
     const node = document.createElement(tag);
