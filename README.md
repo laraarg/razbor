@@ -1,70 +1,56 @@
 # Razbor: Russian Reader
 
-A browser extension that shows the stress, meaning and forms of Russian words.
-It works offline, using a dictionary stored on your computer. *Разбор* means
-"taking apart": in Russian schools, it's the analysis of a word or sentence.
+Razbor is a browser extension that shows the stress, meaning and tables of forms of Russian words, with the likeliest reading coming first.
+It works offline, using a dictionary stored on your computer. 
 
-It shows stress, meanings, grammar and tables of forms, with the likeliest reading first.
+*Разбор* means "analysis" or "breakdown", which conveys the purpose of this tool, which is to take apart Russian words.
 
-## Setup
+![A Russian text with stress marks, and a popup with the meaning and table of forms of one word](docs/popup.png)
 
-You need Python 3.12 or newer and Node.js 20 or newer. There is nothing to install.
+## Install
 
-    npm run download   # about 120 MB, only needed once
-    npm run build      # about a minute; writes extension/data/
-    npm test
+Razbor works in Chromium-based desktop browsers. To use it:
 
-Then load it in Brave (or Chrome):
+1. Download the ZIP file from the [latest release](https://github.com/laraarg/razbor/releases/latest) and unzip it.
+   Keep the folder, because the browser loads Razbor from there.
+2. Open `<browser-name>://extensions` 
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and choose the unzipped folder.
+5. Reload any page that was already open.
 
-1. Open `brave://extensions` (or `chrome://extensions`).
-2. Turn on "Developer mode".
-3. Choose "Load unpacked" and pick the `extension/` folder.
-4. Reload any page that was already open.
+## Use
 
-Hold Alt and double-click a Russian word. Or select a word, right-click it and
-choose "Look up". That also works for expressions, such as Добро пожаловать. Escape closes the popup.
+**To look up a word:** hold Alt and double-click it or select it, right-click and choose "Look up".
+Selecting several words works for expressions, such as *Добро пожаловать*. Escape closes the popup.
 
-Click the extension's toolbar button to show stress marks on the whole page, and
-again to remove them. A dotted underline means that the word has several possible stresses. Blue: the
-mark shown is the likeliest one here, right about 94% of the time. Red: the context doesn't decide.
+**To show stress marks on the whole page:** click Razbor's toolbar button. Click it again to remove them.
 
-After changing the code, press the reload arrow on the extension's card, then
-reload the page. `npm run test:browser` tries it in both browsers.
+| On the page | Meaning |
+|---|---|
+| за́втра, no underline | The stress is known |
+| сестры́, blue underline | Another stress is possible, but this one is likelier here |
+| замок, red underline | The context doesn't decide, so no stress is shown |
 
-To measure how much of a Russian text the dictionary covers:
+When several readings fit equally well, the popup lists them all and lets you choose:
 
-    python3 -m builder.build some-text.txt
+![A popup with two options: castle and lock](docs/tie.png)
 
-To measure how often the likeliest reading is the right one:
+## Good to know
 
-    npm run score               # sentences for tuning the rules
-    npm run score -- test       # sentences to check the result, not for tuning
-    npm run score -- --misses   # lists the most frequent mistakes
+- Razbor chooses with grammar rules and word counts. It doesn't understand what a text means, so it
+  can be wrong. Where it chose between several stresses, about 94% were right in our test on Wikipedia sentences.
+- Some words are missing, especially names and new words.
+- Meanings are in English.
 
-## How it fits together
-
-- `builder/` (Python, run occasionally) turns the two source dictionaries into `extension/data/`.
-  - `wiktionary.py` and `openrussian.py` each read one source.
-  - `merge.py` combines them: Wiktionary wins, OpenRussian fills gaps.
-  - `frequency.py` counts how often each word is used, which helps the ranking.
-  - `shards.py` splits the result by first letters, so a lookup loads one small file.
-- `extension/` is what the browser loads.
-  - `content.js` runs in each page and notices the double-click. `word.js` works
-    out which word was meant, and `popup.js` draws the answer.
-  - `page-stress.js` adds stress marks to the whole page, and `stress.js` decides
-    which ones.
-  - `background.js` keeps the dictionary and answers the pages' questions.
-    `lookup.js` finds the readings and `answer.js` groups them for the popup.
-    `expressions.js` spots expressions of several words around the one looked up.
-    `context.js` looks up the neighbouring words, and `rank.js` uses them to put
-    the likeliest reading first. `tables.js` arranges a word's forms into tables.
-
-The spelling rules exist in both `builder/text.py` and `extension/lookup.js`, and must
-match. Both are tested against `tests/normalize-cases.json`.
+Found a mistake? [Open an issue](https://github.com/laraarg/razbor/issues) with the whole sentence.
 
 ## Privacy
 
 Nothing you read or look up leaves your computer. See [PRIVACY.md](PRIVACY.md).
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build Razbor and how the code fits together.
 
 ## Licenses
 

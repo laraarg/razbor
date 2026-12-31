@@ -33,3 +33,8 @@ extension that changes pages.
 
 If a future version needs to handle information differently, this page will say
 so before that version is released.
+
+## Questions
+
+Open an issue at <https://github.com/laraarg/razbor/issues>. Issues are public,
+so please don't include anything private.
