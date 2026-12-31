@@ -139,6 +139,17 @@ function fit(label, reading, { before, after }) {
     }
     if (previous.word === "нет" && has(label, "genitive")) points.push([2, "it fits after “нет”"]);
   }
+  // Songs and poems often put the describing word last: песня моя. But in
+  // "сестры моей матери", моей belongs to the noun that follows it.
+  if (nounLike && next) {
+    const following = after[1]?.readings ?? [];
+    const describesThis = next.readings.some((r) => isAdjectiveLike(r) && r.labels.some((adjective) =>
+      agree(adjective, label, info) && !agreesWithNoun(adjective, following)));
+    if (describesThis) points.push([1.5, `it matches “${next.word}”`]);
+    if (has(label, "genitive") && after.slice(0, 2).some((item) => item.word === "нет")) {
+      points.push([2, "it fits with “нет”"]);
+    }
+  }
   if (nounLike && distance < 0) {
     const afterVerb = previous?.readings.some((r) => r.lexeme.pos === "verb");
     if (has(label, afterVerb ? "accusative" : "nominative")) points.push([0.7]);
