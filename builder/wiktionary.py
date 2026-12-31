@@ -12,7 +12,7 @@ from itertools import batched
 from multiprocessing import Pool
 
 from .lexeme import Lexeme, tag_label
-from .text import clean, normalize
+from .text import clean, clean_entry, clean_phrase, normalize
 
 SKIPPED_POS = {
     "suffix", "prefix", "infix", "interfix", "combining_form",
@@ -55,18 +55,21 @@ def is_old_spelling(table):
     return sum("dated" in c.get("tags", []) for c in cells) > len(cells) / 2
 
 
-def modern_table(tables):
+def modern_table(tables, tidy=clean):
     """The cells we can trust, as (form, label) pairs.
 
     Template "g" is a chart of all the pronouns at once, repeated on each
     pronoun's page. Its cells don't belong to one word, so it's ignored.
+
+    `tidy` decides which cells are usable. For single words it rejects cells
+    with several, such as бу́ду чита́ть. For expressions it rejects single ones.
     """
     result = []
     for table in tables:
         if table["template"] == "g" or is_old_spelling(table):
             continue
         for cell in table["cells"]:
-            form = clean(cell["form"])
+            form = tidy(cell["form"])
             if form:
                 result.append((form, tag_label(cell.get("tags", []))))
     return result
@@ -87,7 +90,7 @@ def head_forms(head, pos, has_table):
         optional = re.fullmatch(r"\((\w+)\)(.+)", item["form"])
         spellings = [optional[2], optional[1] + optional[2]] if optional else [item["form"]]
         for spelling in spellings:
-            form = clean(spelling)
+            form = clean_entry(spelling)
             if form:
                 yield form, tag_label(kept)
 
@@ -100,11 +103,12 @@ def headline(entry):
     templates = entry.get("head_templates") or [{}]
     text = templates[0].get("expansion", "")
     left, _, right = text.partition(" • ")
-    options = [clean(part) for part in re.split(r" or |, ", left)] if right else []
+    word = clean_entry(entry["word"])
+    options = [clean_entry(part) for part in [left, *re.split(r" or |, ", left)]] if right else []
     lemmas = [lemma for lemma in dict.fromkeys(options)
-              if lemma and normalize(lemma) == normalize(entry["word"])]
+              if lemma and normalize(lemma) == normalize(word)]
     after = re.sub(r"^\([^)]*\)\s*", "", right).split("(")[0]
-    return lemmas or [clean(entry["word"])], [part for part in after.split() if part in INFO]
+    return lemmas or [word], [part for part in after.split() if part in INFO]
 
 
 def meaning_text(sense):
@@ -121,15 +125,17 @@ def is_respelling(sense, word):
 def read_entry(line):
     """Return (real word or None, "form of" pointer or None) for one line."""
     entry = json.loads(line)
-    if entry["pos"] in SKIPPED_POS or not clean(entry["word"]):
+    if entry["pos"] in SKIPPED_POS or not clean_entry(entry["word"]):
         return None, None
     lemmas, info = headline(entry)
     senses = [s for s in entry.get("senses", [])
               if s.get("glosses") and not is_respelling(s, entry["word"])]
     real = [s for s in senses if not s.get("form_of")]
-    pointing = [s for s in senses if s.get("form_of")]
+    # Only the parts needed later, since these are copied between processes.
+    pointing = [{"glosses": s["glosses"], "tags": s.get("tags", []), "form_of": s["form_of"][:1]}
+                for s in senses if s.get("form_of")]
     head, tables = split_tables(entry.get("forms", []))
-    cells = modern_table(tables)
+    cells = modern_table(tables, clean if clean(entry["word"]) else clean_phrase)
     word = pointer = None
     if real:
         meanings = list(dict.fromkeys(meaning_text(s) for s in real))
@@ -216,7 +222,7 @@ def add_participles(lexemes, pointers):
 
 def target_of(sense):
     # The target sometimes has a note after it, as in "стать pf".
-    return clean(sense["form_of"][0]["word"].split(" ")[0]) or ""
+    return clean_entry(re.sub(r" (im)?pf$", "", sense["form_of"][0]["word"])) or ""
 
 
 def attach_pointers(lexemes, pointers):

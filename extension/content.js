@@ -5,18 +5,21 @@
 
   async function lookUpSelection({ explain }) {
     const selection = getSelection();
-    const words = RussianReader.wordsInSelection(selection);
     if (!selection.rangeCount) return;
+    const words = RussianReader.wordsInSelection(selection);
+    const phrase = RussianReader.phraseInSelection(selection);
     const rect = selection.getRangeAt(0).getBoundingClientRect();
-    if (!words.length) {
-      if (explain) RussianReader.showMessage(rect, "Select one Russian word to look it up.");
+    if (!words.length && !phrase) {
+      if (explain) RussianReader.showMessage(rect, "Select a Russian word or a short expression.");
       return;
     }
     const request = ++latest;
     let answer;
     try {
       [answer] = await Promise.all([
-        chrome.runtime.sendMessage({ type: "look-up", words }),
+        chrome.runtime.sendMessage({
+          type: "look-up", words, phrase, ...RussianReader.textAround(selection),
+        }),
         RussianReader.loadFont(),
       ]);
     } catch {

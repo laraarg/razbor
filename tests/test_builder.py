@@ -7,7 +7,7 @@ from builder import openrussian, wiktionary
 from builder.lexeme import Lexeme
 from builder.merge import merge
 from builder.shards import split
-from builder.text import clean, normalize, stress_known
+from builder.text import clean, clean_phrase, normalize, stress_known
 
 
 def lexeme(lemma, pos="noun", source="wiktionary", forms=(), meanings=("x",)):
@@ -28,6 +28,11 @@ class TextTest(unittest.TestCase):
         self.assertEqual(clean("челове́ки^*"), "челове́ки")
         for not_modern_russian in ("за́мокъ", "Москвѣ́", "zámok", "бу́ду чита́ть", "-", ""):
             self.assertIsNone(clean(not_modern_russian))
+
+    def test_clean_phrase(self):
+        self.assertEqual(clean_phrase("добро́ пожа́ловать!"), "добро́ пожа́ловать")
+        self.assertIsNone(clean_phrase("добро́"))
+        self.assertIsNone(clean_phrase("как OK"))
 
     def test_stress_known(self):
         self.assertTrue(all(map(stress_known, ("год", "замо́к", "самолёт"))))

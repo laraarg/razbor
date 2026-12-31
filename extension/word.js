@@ -15,6 +15,7 @@ globalThis.RussianReader = {};
   // is that piece and `start` is where the selection begins in it.
   RussianReader.wordsToTry = (text, around = text, start = 0) => {
     const selected = text.match(WORD) ?? [];
+    // (A selection of several words is handled by phraseInSelection.)
     if (selected.length !== 1) return [];
     const word = tidy(selected[0]);
     // Double-clicking кто-то selects only one half, so look for the whole word.
@@ -26,6 +27,31 @@ globalThis.RussianReader = {};
     }
     return [word];
   };
+
+  const MAX_PHRASE_WORDS = 10;
+  RussianReader.phraseInSelection = (selection) => {
+    const words = selection.toString().match(WORD) ?? [];
+    return words.length > 1 && words.length <= MAX_PHRASE_WORDS ? tidy(selection.toString().trim()) : "";
+  };
+
+  // The text on both sides of the selection, within the same paragraph.
+  const CONTEXT_LENGTH = 300;
+  RussianReader.textAround = (selection) => {
+    const range = selection.getRangeAt(0);
+    let block = range.commonAncestorContainer;
+    while (block.parentElement && !(block instanceof Element && !isInline(block))) block = block.parentElement;
+    const before = document.createRange();
+    before.setStart(block, 0);
+    before.setEnd(range.startContainer, range.startOffset);
+    const after = document.createRange();
+    after.setStart(range.endContainer, range.endOffset);
+    after.setEnd(block, block.childNodes.length);
+    return {
+      before: tidy(before.toString().slice(-CONTEXT_LENGTH)),
+      after: tidy(after.toString().slice(0, CONTEXT_LENGTH)),
+    };
+  };
+  const isInline = (element) => /^(inline|contents)/.test(getComputedStyle(element).display);
 
   // Selects the word at a point on the screen. Needed inside links, where a
   // double-click may select nothing, or the whole link.

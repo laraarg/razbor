@@ -148,6 +148,10 @@ try {
   await check("рука́: stress already in the text", () => expectText("#stressed", "hand"));
   await check("прочитанный: also the verb's meaning", () => expectText("#participle", "прочита́ть", "to read"));
   await check("unknown word: says not found", () => expectText("#unknown", "Not found"));
+  await check("Добро пожаловать: found from one word", async () => {
+    await expectText("#welcome1", "добро́ пожа́ловать", "expression", "welcome!");
+    await screenshot("welcome");
+  });
   await check("popup stays on screen near the edge", async () => {
     await expectText("#corner", "люде́й");
     const inside = await page.run(`(() => { const b = ${POPUP}.getBoundingClientRect();
@@ -198,9 +202,14 @@ try {
     await menuMessage();
     assert.ok((await waitForPopup()).includes("castle"));
     await close();
-    await page.run(`getSelection().selectAllChildren(document.querySelector("#lock"))`);
+    await page.run(`getSelection().setBaseAndExtent(document.querySelector("#welcome1"), 0,
+      document.querySelector("#welcome").childNodes[1], 11)`);
     await menuMessage();
-    assert.ok((await waitForPopup()).includes("Select one Russian word"));
+    assert.ok((await waitForPopup()).includes("welcome!"));
+    await close();
+    await page.run(`getSelection().selectAllChildren(document.querySelector("#english"))`);
+    await menuMessage();
+    assert.ok((await waitForPopup()).includes("Select a Russian word"));
   });
   await check("speed", async () => {
     const times = [];

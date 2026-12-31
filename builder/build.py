@@ -70,6 +70,7 @@ def main():
     compressed = sum(len(gzip.compress(content)) for content in written)
     print(f"Wiktionary: {len(main_words):,} words. OpenRussian: {len(extra_words):,} words "
           f"({', '.join(f'{n:,} {name}' for name, n in counts.items())}).")
+    print(f"Expressions: {sum(' ' in lexeme.lemma for lexeme in lexemes):,}")
     print(f"Forms whose main word is in neither dictionary: {orphans:,}")
     print(f"Without any meaning: {sum(not lexeme.meanings for lexeme in lexemes):,}")
     print(f"Stress disagreements between sources: {len(disagreements):,} (see {REPORT})")

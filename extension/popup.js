@@ -5,7 +5,7 @@
   const POS = {
     adj: "adjective", adv: "adverb", conj: "conjunction", det: "determiner",
     intj: "interjection", name: "name", num: "number", prep: "preposition",
-    pron: "pronoun", other: "",
+    pron: "pronoun", other: "", prep_phrase: "",
   };
   const INFO = {
     m: "masculine", f: "feminine", n: "neuter", pl: "plural",
@@ -81,12 +81,12 @@
     return [list, more];
   }
 
-  function drawEntry(entry) {
+  function drawEntry(entry, isExpression) {
     // весь is masculine but its form всё is neuter. When the form's own gender
     // is listed below, showing the dictionary form's gender would only confuse.
     const hasGender = entry.labels.some((label) => /masculine|feminine|neuter/.test(label));
     const info = entry.info.filter((code) => !(hasGender && ["m", "f", "n"].includes(code)));
-    const kind = [POS[entry.pos] ?? entry.pos, ...info.map((code) => INFO[code] ?? code)];
+    const kind = [isExpression && "expression", POS[entry.pos] ?? entry.pos, ...info.map((code) => INFO[code] ?? code)];
     const box = element("div", "entry", element("div", "kind", kind.filter(Boolean).join(", ")));
     if (entry.labels.length) box.append(element("div", "labels", entry.labels.join(" · ")));
     if (entry.meanings.length) box.append(...meaningList(entry.meanings));
@@ -99,8 +99,10 @@
   }
 
   function stressMissing(form) {
-    const vowels = form.match(/[аеёиоуыэюя]/gi) ?? [];
-    return vowels.length > 1 && !/[ё\u0301]/i.test(form);
+    return form.split(" ").some((word) => {
+      const vowels = word.match(/[аеёиоуыэюя]/gi) ?? [];
+      return vowels.length > 1 && !/[ё\u0301]/i.test(word);
+    });
   }
 
   function drawGroup(group, word) {
@@ -110,18 +112,30 @@
       section.append(element("p", "note", "The text may have е where this word has ё."));
     }
     if (stressMissing(group.form)) section.append(element("p", "note", "Stress not recorded."));
-    section.append(...group.entries.map(drawEntry));
+    section.append(...group.entries.map((entry) => drawEntry(entry, group.lemma.includes(" "))));
     return section;
   }
 
-  function drawAnswer({ word, groups }) {
-    if (!groups.length) {
-      return [russian("h2", "", word), element("p", "note", "Not found in the dictionary.")];
+  function drawAnswer({ word, expression, groups }) {
+    const isPhrase = /\s/.test(word);
+    if (!groups.length && !expression) {
+      const advice = isPhrase
+        ? "This expression isn't in the dictionary. Try its words one at a time."
+        : "Not found in the dictionary.";
+      return [russian("h2", "", word), element("p", "note", advice)];
     }
-    const sources = new Set(groups.flatMap((g) => g.entries.map((e) => e.source)));
+    const all = [...(expression?.groups ?? []), ...groups];
+    const sources = new Set(all.flatMap((g) => g.entries.map((e) => e.source)));
     const names = [sources.has("wiktionary") && "Wiktionary", sources.has("openrussian") && "OpenRussian"];
     const credit = `${names.filter(Boolean).join(" and ")}, CC BY-SA 4.0`;
-    return [...groups.map((g) => drawGroup(g, word)), element("footer", "", credit)];
+    const sections = groups.map((g) => drawGroup(g, word));
+    if (expression) {
+      const drawn = expression.groups.map((g) => drawGroup(g, expression.word));
+      for (const section of drawn) section.className = "expression";
+      sections.unshift(...drawn);
+      if (!groups.length && !isPhrase) sections.push(element("section", "note", `${word} isn't in the dictionary by itself.`));
+    }
+    return [...sections, element("footer", "", credit)];
   }
 
   // Below the word if it fits there, otherwise above it, and never off screen.

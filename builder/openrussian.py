@@ -3,7 +3,7 @@ import csv
 import re
 
 from .lexeme import Lexeme, tag_label
-from .text import ACUTE, clean
+from .text import ACUTE, clean, clean_entry
 
 NAMES = {
     "sg": "singular", "pl": "plural", "m": "masculine", "f": "feminine", "n": "neuter",
@@ -38,10 +38,12 @@ def cell_forms(cell):
 
 
 def read_row(row, pos):
-    lemma = clean((row["accented"] or row["bare"]).replace("'", ACUTE))
+    lemma = clean_entry((row["accented"] or row["bare"]).replace("'", ACUTE))
     if not lemma:
         return None
     meanings = [m.strip() for m in (row["translations_en"] or "").split(";") if m.strip()]
+    if " " in lemma and not meanings:
+        return None  # an expression is only useful with its meaning
     lexeme = Lexeme(lemma, pos, "openrussian", meanings)
     aspect = row.get("aspect") or ""
     if pos == "noun":

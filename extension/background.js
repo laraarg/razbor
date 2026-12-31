@@ -3,7 +3,7 @@
 import { answer } from "./answer.js";
 
 const MENU_ID = "look-up";
-const MAX_FILES_IN_MEMORY = 20;
+const MAX_FILES_IN_MEMORY = 40;
 const files = new Map(); // file name -> promise of its contents
 
 function loadJson(name) {
@@ -35,7 +35,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.type !== "look-up") return;
-  answer(message.words, loadJson).then(sendResponse, (error) => {
+  answer(message, loadJson).then(sendResponse, (error) => {
     console.error(error);
     sendResponse({ error: "The dictionary files could not be read." });
   });

@@ -21,7 +21,7 @@ Then load it in Brave (or Chrome):
 4. Reload any page that was already open.
 
 Hold Alt and double-click a Russian word. Or select a word, right-click it and
-choose "Look up". Escape closes the popup.
+choose "Look up". That also works for expressions, such as Добро пожаловать. Escape closes the popup.
 
 After changing the code, press the reload arrow on the extension's card, then
 reload the page. `npm run test:browser` tries it in both browsers.
@@ -41,6 +41,7 @@ To measure how much of a Russian text the dictionary covers:
     out which word was meant, and `popup.js` draws the answer.
   - `background.js` keeps the dictionary and answers the pages' questions.
     `lookup.js` finds the readings and `answer.js` groups them for the popup.
+    `expressions.js` spots expressions of several words around the one looked up.
 
 The spelling rules exist in both `builder/text.py` and `extension/lookup.js`, and must
 match. Both are tested against `tests/normalize-cases.json`.

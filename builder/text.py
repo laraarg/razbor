@@ -37,5 +37,16 @@ def clean(word):
     return word
 
 
-def stress_known(word):
-    return count_vowels(word) < 2 or ACUTE in word or "ё" in word.lower()
+def clean_phrase(text):
+    """Like clean(), but for expressions: "добро́ пожа́ловать!" and so on."""
+    words = [clean(word.strip(",!?…«»\"")) for word in text.split()]
+    return " ".join(words) if len(words) > 1 and all(words) else None
+
+
+def clean_entry(text):
+    return clean(text) or clean_phrase(text)
+
+
+def stress_known(text):
+    return all(count_vowels(word) < 2 or ACUTE in word or "ё" in word.lower()
+               for word in text.split())
