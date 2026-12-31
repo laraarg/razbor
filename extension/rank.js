@@ -28,6 +28,11 @@ const PERSON = {
 };
 const BEFORE_INFINITIVE = new Set("стать мочь хотеть начать начинать продолжать должен уметь решить пытаться нужно можно надо нельзя".split(" "));
 
+// Verbs whose object is in the genitive, not the accusative: бояться воды.
+const GENITIVE_VERBS = new Set(("бояться опасаться пугаться остерегаться стесняться стыдиться избегать избежать "
+  + "достигать достигнуть достичь добиваться добиться касаться коснуться лишать лишить лишаться лишиться "
+  + "требовать потребовать желать пожелать придерживаться держаться заслуживать хватать хватить "
+  + "слушаться послушаться ожидать дождаться дожидаться").split(" "));
 const POSSESSIVE = new Set(["его́", "её", "их"]); // his, her, their
 
 const CASES = ["nominative", "genitive", "partitive", "dative", "accusative", "instrumental", "prepositional", "locative"];
@@ -152,6 +157,18 @@ function fit(label, reading, { before, after }) {
   }
   if (nounLike && distance < 0) {
     const afterVerb = previous?.readings.some((r) => r.lexeme.pos === "verb");
+    // The verb can be a few words back too, as in "боится холодной воды".
+    const verbAt = before.findIndex((item, index) =>
+      item.readings.some((r) => r.lexeme.pos === "verb") || !canStandBetween(item, index, before));
+    const verbs = (before[verbAt]?.readings ?? []).filter((r) => r.lexeme.pos === "verb").map((r) => plain(r.lexeme.lemma));
+    const isNegated = before[verbAt + 1]?.word === "не";
+    if (has(label, "genitive")) {
+      const { word } = before[verbAt] ?? {};
+      if (verbs.some((verb) => GENITIVE_VERBS.has(verb))) points.push([3, `“${word}” needs the genitive`]);
+      else if (isNegated && verbs.includes("быть")) points.push([2, `it fits after “не ${word}”`]);
+      // "не вижу реку" and "не вижу реки" are both possible, so only a little.
+      else if (isNegated && verbs.length) points.push([0.8, `it fits after “не ${word}”`]);
+    }
     if (has(label, afterVerb ? "accusative" : "nominative")) points.push([0.7]);
   }
   if (lexeme.lemma === "бо́льший" && ["часть", "половина", "доля"].some((noun) =>
