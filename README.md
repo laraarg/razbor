@@ -3,7 +3,7 @@
 A browser extension, in progress, that shows the stress, meaning and forms of
 Russian words. It works offline, using a dictionary stored on your computer.
 
-So far it shows stress, meanings and grammar. Tables of forms come next.
+It shows stress, meanings, grammar and tables of forms, with the likeliest reading first.
 
 ## Setup
 
@@ -50,7 +50,7 @@ To measure how often the likeliest reading is the right one:
     `lookup.js` finds the readings and `answer.js` groups them for the popup.
     `expressions.js` spots expressions of several words around the one looked up.
     `context.js` looks up the neighbouring words, and `rank.js` uses them to put
-    the likeliest reading first.
+    the likeliest reading first. `tables.js` arranges a word's forms into tables.
 
 The spelling rules exist in both `builder/text.py` and `extension/lookup.js`, and must
 match. Both are tested against `tests/normalize-cases.json`.

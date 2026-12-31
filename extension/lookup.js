@@ -56,6 +56,11 @@ export function findReadings(manifest, shard, word) {
   return readings.filter((reading) => !isCoveredByParticiple(reading, readings));
 }
 
+// All forms of a word, with their labels written out.
+export function allForms(manifest, lexeme) {
+  return lexeme.forms.map(([form, ...ids]) => ({ form, labels: ids.map((id) => manifest.labels[id]) }));
+}
+
 // прочитанный is both a cell in прочитать's table and a word with its own
 // table. Keep only the second one, which says more.
 function isCoveredByParticiple(reading, all) {

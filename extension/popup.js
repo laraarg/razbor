@@ -10,6 +10,7 @@
   const INFO = {
     m: "masculine", f: "feminine", n: "neuter", pl: "plural",
     anim: "animate", inan: "inanimate", impf: "imperfective", pf: "perfective",
+    indecl: "never changes",
   };
   const MEANINGS_SHOWN = 4;
   const READINGS_SHOWN = 5;
@@ -18,7 +19,8 @@
     .box {
       --text: light-dark(#1f2328, #e8e6e3); --muted: light-dark(#59636e, #a5a19b);
       --line: light-dark(#d9dde2, #45423e); --accent: light-dark(#9a3324, #f0a08f);
-      box-sizing: border-box; width: min(360px, calc(100vw - 16px)); max-height: min(420px, calc(100vh - 16px));
+      box-sizing: border-box; width: max-content; min-width: min(360px, calc(100vw - 16px)); max-width: min(540px, calc(100vw - 16px));
+      max-height: min(520px, calc(100vh - 16px));
       overflow: auto; overscroll-behavior: contain; padding: 12px 14px;
       font: 14px/1.45 "Russian Reader Noto Sans", "Noto Sans", sans-serif; text-align: left; color: var(--text);
       background: light-dark(#fff, #262422); border: 1px solid var(--line); border-radius: 8px;
@@ -36,6 +38,18 @@
     details:not([open]) .lemma { display: none; }
     details[open] .brief { display: none; }
     .brief { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .forms { border: 0; padding: 4px 0 0; }
+    .forms summary { color: var(--muted); font-size: 13px; text-decoration: underline; }
+    .table { margin-top: 10px; overflow-x: auto; }
+    h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+    table { border-collapse: collapse; font-size: 13px; }
+    th { font-weight: 400; color: var(--muted); text-align: left; }
+    th, td { padding: 2px 12px 2px 0; vertical-align: top; white-space: nowrap; }
+    tr + tr > *, tbody tr > * { border-top: 1px solid var(--line); }
+    .tag { color: var(--muted); font-size: 11px; }
+    .likely, .possible { margin: 0 -3px; padding: 0 3px; border-radius: 3px; }
+    .likely { font-weight: 600; background: light-dark(#f6d9d2, #6b3329); }
+    .possible { background: light-dark(#f3efe9, #3a3632); }
     .why { font-size: 13px; margin-bottom: 4px; }
     h2 { display: inline; margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; }
     .lemma, .kind, .note, footer { color: var(--muted); }
@@ -52,6 +66,7 @@
 
   let host = null;
   let font = null;
+  let anchor = null; // where the word is, measured from the top of the page
 
   // Many fonts put the stress mark in the wrong place, so we bring our own.
   // It's loaded once per page, at the first lookup.
@@ -121,6 +136,44 @@
       box.append(element("p", "note", "The text may have е where this word has ё."));
     }
     if (reading.forms.some(stressMissing)) box.append(element("p", "note", "Stress not recorded."));
+    box.append(...reading.tables.map(drawTable));
+    return box;
+  }
+
+  // Cells that match the word on the page are marked: strongly if they fit the
+  // context, lightly if they are only possible.
+  function drawCell({ forms }) {
+    const cell = element("td", "");
+    if (!forms.length) cell.append(element("span", "kind", "–"));
+    for (const { form, note, match } of forms) {
+      const line = element("div", "", russian("span", match ?? "", form));
+      if (match) line.firstChild.ariaCurrent = "true";
+      if (note) line.append(element("span", "tag", ` ${note}`));
+      cell.append(line);
+    }
+    return cell;
+  }
+
+  function drawTable({ title, columns, rows, note }) {
+    const box = element("div", "table");
+    if (title) box.append(element("h3", "", title));
+    if (rows) {
+      const table = element("table", "");
+      if (columns) {
+        const heads = columns.map((name) => element("th", "", name));
+        for (const head of heads) head.scope = "col";
+        table.append(element("thead", "", element("tr", "", element("td", ""), ...heads)));
+      }
+      const body = element("tbody", "");
+      for (const { name, cells } of rows) {
+        const head = element("th", "", name);
+        head.scope = "row";
+        body.append(element("tr", "", head, ...cells.map(drawCell)));
+      }
+      table.append(body);
+      box.append(table);
+    }
+    if (note) box.append(element("p", "note", note));
     return box;
   }
 
@@ -177,7 +230,11 @@
     for (const reading of expression?.readings ?? []) {
       const section = element("section", "", russian("h2", "", reading.forms.join(" / ")));
       if (!reading.forms.includes(reading.lemma)) section.append(russian("span", "lemma", `from ${reading.lemma}`));
-      section.append(drawDetails(reading, expression.word));
+      const { tables } = reading;
+      section.append(drawDetails({ ...reading, tables: [] }, expression.word));
+      if (tables.length) {
+        section.append(element("details", "forms", element("summary", "", "Forms"), ...tables.map(drawTable)));
+      }
       parts.push(section);
     }
     // With an expression, its meaning comes first and the single word stays folded.
@@ -191,7 +248,10 @@
   }
 
   // Below the word if it fits there, otherwise above it, and never off screen.
-  function place(rect) {
+  function place() {
+    const rect = {
+      left: anchor.left - scrollX, top: anchor.top - scrollY, bottom: anchor.bottom - scrollY,
+    };
     const { width, height } = host.getBoundingClientRect();
     const right = document.documentElement.clientWidth - width - 8;
     const fitsBelow = rect.bottom + 8 + height <= innerHeight;
@@ -227,7 +287,12 @@
     root.append(box);
     document.documentElement.append(host);
     host.showPopover();
-    place(rect);
+    anchor = { left: rect.left + scrollX, top: rect.top + scrollY, bottom: rect.bottom + scrollY };
+    place();
+    // Unfolding a reading changes the popup's size, so it may need to move.
+    for (const details of root.querySelectorAll("details")) {
+      details.addEventListener("toggle", () => host?.shadowRoot === root && place());
+    }
   }
 
   RussianReader.showAnswer = (rect, answer) => show(rect, drawAnswer(answer));

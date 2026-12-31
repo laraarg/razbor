@@ -2,8 +2,9 @@
 // so the tests can run it in Node.
 import { readContext } from "./context.js";
 import { expressionsAround, expressionsWithin } from "./expressions.js";
-import { lookup } from "./lookup.js";
+import { allForms, lookup } from "./lookup.js";
 import { rankReadings } from "./rank.js";
+import { buildTables } from "./tables.js";
 
 // `words` are the candidates for one word, such as "кто-то" and then "кто".
 // `before` and `after` are the text around it. If the reader selected several
@@ -44,16 +45,22 @@ export function joinStresses(readings) {
 }
 
 async function describe(readings, loadJson) {
-  return Promise.all(readings.map(async ({ forms, labels, fitting, likely, reason, lexeme }) => {
+  const manifest = await loadJson("manifest.json");
+  return Promise.all(readings.map(async (reading) => {
+    const { forms, labels, fitting, likely, reason, lexeme } = reading;
     const { lemma, pos, meanings, info = [], base = "", source = "wiktionary" } = lexeme;
-    const baseMeanings = base ? await meaningsOfVerb(base, loadJson) : [];
-    return { forms, lemma, pos, info, labels, fitting, likely, reason, meanings, base, baseMeanings, source };
+    const baseMeanings = base ? await meaningsOfBase(lexeme, loadJson) : [];
+    const tables = buildTables(lexeme, allForms(manifest, lexeme), reading);
+    return {
+      forms, lemma, pos, info, labels, fitting, likely, reason, meanings, base, baseMeanings, source, tables,
+    };
   }));
 }
 
-// A participle's own meaning is only "past participle of прочита́ть", so the
-// popup also shows what прочита́ть means.
-async function meaningsOfVerb(verb, loadJson) {
-  const readings = await lookup(verb, loadJson);
-  return readings.find((r) => r.lexeme.pos === "verb" && r.lexeme.lemma === verb)?.lexeme.meanings ?? [];
+// Some meanings only point to another word: "past participle of прочита́ть", or
+// "diminutive of год". So the popup also shows what that word means.
+async function meaningsOfBase({ base, pos }, loadJson) {
+  const readings = await lookup(base, loadJson);
+  const wanted = pos === "participle" ? "verb" : pos;
+  return readings.find((r) => r.lexeme.pos === wanted && r.lexeme.lemma === base)?.lexeme.meanings ?? [];
 }

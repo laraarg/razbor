@@ -146,6 +146,25 @@ try {
     assert.match(await open(), /^false,true(,false)+$/);
     await screenshot("all");
   });
+  const inPopup = (code) => page.run(`((root) => { ${code} })(${POPUP}.shadowRoot)`);
+  await check("руки after без: table with the right cell marked", async () => {
+    await expectText("#hands", "Cases", "genitive", "рука́ми");
+    assert.equal(await inPopup(`return [...root.querySelectorAll("details[open] .likely")].map((c) => c.innerText).join()`), "руки́");
+    await screenshot("hands");
+  });
+  await check("only one table set is visible, also after opening another reading", async () => {
+    const visible = `return [...root.querySelectorAll("details")].filter((d) => d.querySelector("table")?.checkVisibility()).length`;
+    assert.equal(await inPopup(visible), 1);
+    await inPopup(`root.querySelectorAll("summary")[1].click()`);
+    assert.equal(await inPopup(visible), 1);
+  });
+  await check("verb and adjective tables fit in the popup", async () => {
+    for (const [selector, name, text] of [["#reads", "reads", "Present"], ["#pretty", "pretty", "short form"]]) {
+      await expectText(selector, text);
+      assert.ok(await inPopup(`return [...root.querySelectorAll("details[open] .table")].every((t) => t.scrollWidth <= t.clientWidth)`));
+      await screenshot(name);
+    }
+  });
   await check("шел: found as шёл, and says so", () => expectText("#went", "шёл", "from идти́", "may have е"));
   await check("кто-то: whole hyphenated word", () => expectText("#who", "someone"));
   await check("рука́: stress already in the text", () => expectText("#stressed", "hand"));
