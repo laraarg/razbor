@@ -1,7 +1,8 @@
-# Russian Reader (working name)
+# Razbor: Russian Reader
 
-A browser extension, in progress, that shows the stress, meaning and forms of
-Russian words. It works offline, using a dictionary stored on your computer.
+A browser extension that shows the stress, meaning and forms of Russian words.
+It works offline, using a dictionary stored on your computer. *Разбор* means
+"taking apart": in Russian schools, it's the analysis of a word or sentence.
 
 It shows stress, meanings, grammar and tables of forms, with the likeliest reading first.
 

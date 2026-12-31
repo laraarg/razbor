@@ -1,7 +1,7 @@
 {
-  "name": "russian-reader",
+  "name": "razbor",
   "version": "0.1.0",
-  "description": "Offline Russian dictionary lookup for the browser: stress, meanings and forms",
+  "description": "Stress, meaning and grammar for the Russian words you read. Works offline and collects nothing.",
   "private": true,
   "license": "MIT",
   "type": "module",

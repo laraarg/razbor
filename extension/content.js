@@ -25,7 +25,7 @@
       ]);
     } catch {
       // Happens in tabs that were already open when the extension was updated.
-      answer = { error: "Russian Reader was updated. Reload this page to use it." };
+      answer = { error: "Razbor was updated. Reload this page to use it." };
     }
     if (request !== latest) return;
     if (answer.error) RussianReader.showMessage(rect, answer.error);

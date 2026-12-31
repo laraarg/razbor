@@ -324,7 +324,7 @@
     close.addEventListener("click", RussianReader.closePopup);
     const box = element("div", "box", close, ...children);
     box.role = "dialog";
-    box.ariaLabel = "Russian Reader";
+    box.ariaLabel = "Razbor";
     box.lang = "en";
 
     const root = host.attachShadow({ mode: "open" });

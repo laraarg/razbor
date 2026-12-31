@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Russian Reader",
+  "name": "Razbor: Russian Reader",
+  "short_name": "Razbor",
   "version": "0.1.0",
-  "description": "Stress, meaning and grammar of Russian words. Works offline.",
+  "description": "Stress, meaning and grammar for the Russian words you read. Works offline and collects nothing.",
   "minimum_chrome_version": "120",
   "permissions": ["contextMenus"],
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
