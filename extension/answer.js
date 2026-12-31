@@ -18,7 +18,8 @@ export async function answer({ words = [], phrase = "", before = "", after = "",
 
   const found = await firstFound(words, loadJson);
   if (!found) return { word: words[0], expression, readings: [] };
-  const context = await readContext({ word: found.word, before, after, yoAdded }, loadJson);
+  const context = await readContext(
+    { word: found.word, before, after, yoAdded }, (word) => lookup(word, loadJson));
   const ranked = rankReadings(found.readings, context);
   return { word: found.word, expression, readings: await describe(ranked, loadJson) };
 }

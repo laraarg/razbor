@@ -1,7 +1,8 @@
 // Adds stress marks to the whole page, and takes them away again.
 //
 // It only changes the text itself, never the page's structure, and remembers
-// every original. Ambiguous words are underlined with a "custom highlight",
+// every original. Words with several possible stresses get the one that fits the
+// context, if any, and are always underlined as a warning. That uses a "custom highlight",
 // which colours text without adding anything to the page.
 {
   const SKIPPED = "script, style, noscript, textarea, input, select, code, kbd, samp, [role=textbox]";
@@ -66,35 +67,68 @@
     }
     if (wanted.size) {
       const words = [...wanted];
-      const stressed = await chrome.runtime.sendMessage({ type: "stress", words });
-      if (!stressed) throw new Error("no answer");
+      const stressed = await ask({ type: "stress", words });
       for (const [index, word] of words.entries()) answers.set(word, stressed[index]);
     }
-    if (isOn) for (const node of nodes) markNode(node);
+    const choices = await chooseByContext(nodes);
+    if (isOn) for (const node of nodes) markNode(node, choices.get(node));
   }
 
-  function markNode(node) {
+  async function ask(message) {
+    const reply = await chrome.runtime.sendMessage(message);
+    if (!reply) throw new Error("no answer");
+    return reply;
+  }
+
+  function rangeOf(node, from, to) {
+    const range = document.createRange();
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    return range;
+  }
+
+  // Returns, for each text node, the chosen forms of its ambiguous words in order.
+  async function chooseByContext(nodes) {
+    const places = [];
+    const owners = [];
+    for (const node of nodes) {
+      for (const { 0: word, index } of node.data.matchAll(WORD)) {
+        if (answers.get(tidy(word)) !== "?") continue;
+        const around = RussianReader.textAround(rangeOf(node, index, index + word.length));
+        places.push({ word: tidy(word), ...around, yoAdded: true });
+        owners.push(node);
+      }
+    }
+    const choices = new Map(owners.map((node) => [node, { text: node.data, forms: [] }]));
+    if (places.length) {
+      const forms = await ask({ type: "stress-in-context", places });
+      for (const [index, node] of owners.entries()) choices.get(node).forms.push(forms[index]);
+    }
+    return choices;
+  }
+
+  function markNode(node, choice) {
     if (!node.isConnected || changed.get(node)?.stressed === node.data) return;
     const original = node.data;
+    // If the page changed this text in the meantime, the choices no longer apply.
+    const forms = choice?.text === original ? [...choice.forms] : [];
     const ambiguous = [];
     let stressed = "";
     let end = 0;
     for (const match of original.matchAll(WORD)) {
       const answer = answers.get(tidy(match[0]));
+      const isAmbiguous = answer === "?";
+      const form = isAmbiguous ? forms.shift() : answer;
       stressed += original.slice(end, match.index);
       end = match.index + match[0].length;
-      if (answer === "?") ambiguous.push([stressed.length, stressed.length + match[0].length]);
-      stressed += answer && answer !== "?" ? RussianReader.copyStress(match[0], answer) : match[0];
+      const start = stressed.length;
+      stressed += form ? RussianReader.copyStress(match[0], form) : match[0];
+      if (isAmbiguous) ambiguous.push([start, stressed.length]);
     }
     stressed += original.slice(end);
     if (stressed !== original) node.data = stressed;
     if (stressed !== original || ambiguous.length) changed.set(node, { original, stressed });
-    for (const [from, to] of ambiguous) {
-      const range = document.createRange();
-      range.setStart(node, from);
-      range.setEnd(node, to);
-      highlight.add(range);
-    }
+    for (const [from, to] of ambiguous) highlight.add(rangeOf(node, from, to));
   }
 
   // Pages add text later, for example while scrolling. Our own changes are

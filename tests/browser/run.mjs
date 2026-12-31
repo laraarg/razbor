@@ -253,7 +253,10 @@ try {
     await click();
     await until(`document.querySelector("#reads").textContent === "чита́ю"`);
     assert.equal(await text("#went"), "шёл");
-    assert.equal(await text("#lock2"), "замок"); // ambiguous, so not guessed
+    assert.equal(await text("#lock2"), "замок"); // ambiguous, and no clue
+    assert.equal(await text("#hands"), "руки́"); // ambiguous, but "без" decides
+    const underlined = await page.run(`[...CSS.highlights.get("russian-reader-ambiguous")].map(String)`);
+    for (const word of ["замок", "руки́"]) assert.ok(underlined.includes(word), underlined.join());
     assert.equal(await text("#unknown"), "абракадабрище");
     assert.equal(await text("#code"), "книга");
     assert.equal(await text("#ukrainian"), "книга");

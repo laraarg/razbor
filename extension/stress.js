@@ -1,33 +1,36 @@
 // Decides the stress of many words at once, for marking a whole page. No browser
 // features here, so the tests can run it in Node.
+import { joinStresses } from "./answer.js";
+import { findNeighbours, readContext } from "./context.js";
 import { findReadings, findShard } from "./lookup.js";
+import { rankReadings } from "./rank.js";
 
 const FILES_AT_ONCE = 8;
 const plain = (text) => text.replaceAll("\u0301", "").toLowerCase();
 const vowels = (text) => text.match(/[аеёиоуыэюя]/gi)?.length ?? 0;
 const stressKnown = (form) => vowels(form) < 2 || /[ё\u0301]/i.test(form);
 
+// Looks up many words, reading each dictionary file only once.
+async function readAll(words, loadJson) {
+  const manifest = await loadJson("manifest.json");
+  const readings = new Map(words.map((word) => [word, []]));
+  const byFile = Map.groupBy(readings.keys(), (word) => findShard(manifest, word));
+  byFile.delete(null);
+  const files = [...byFile];
+  while (files.length) {
+    await Promise.all(files.splice(0, FILES_AT_ONCE).map(async ([number, group]) => {
+      const shard = await loadJson(`${number}.json`);
+      for (const word of group) readings.set(word, findReadings(manifest, shard, word));
+    }));
+  }
+  return readings;
+}
+
 // For each word, returns its form with the stress marked, "?" if several are
 // possible, or "" if the dictionary doesn't know.
 export async function stressWords(words, loadJson) {
-  const manifest = await loadJson("manifest.json");
-  const results = new Array(words.length).fill("");
-  const byFile = new Map();
-  for (const [index, word] of words.entries()) {
-    const number = findShard(manifest, word);
-    if (number === null) continue;
-    if (!byFile.has(number)) byFile.set(number, []);
-    byFile.get(number).push(index);
-  }
-  const files = [...byFile];
-  while (files.length) {
-    await Promise.all(files.splice(0, FILES_AT_ONCE).map(async ([number, indexes]) => {
-      const shard = await loadJson(`${number}.json`);
-      for (const index of indexes) {
-        results[index] = chooseStress(words[index], findReadings(manifest, shard, words[index]));
-      }
-    }));
-  }
+  const readings = await readAll(words, loadJson);
+  const results = words.map((word) => chooseStress(word, readings.get(word)));
 
   // интернет-магазин isn't in the dictionary, but both of its halves are.
   const compounds = words.flatMap((word, index) => (!results[index] && word.includes("-") ? [index] : []));
@@ -61,4 +64,26 @@ export function chooseStress(word, readings) {
   const [[form, count], runnerUp] = [...seen].sort((a, b) => b[1] - a[1]);
   if (runnerUp && (count < 2 || count < 50 * runnerUp[1])) return "?";
   return stressKnown(form) && plain(form).length === plain(word).length ? form : "";
+}
+
+// For words with several possible stresses, returns the one that fits the
+// surrounding text best, or "" if the text doesn't favour one.
+//
+// Measured on hand-labelled sentences: with a lead of at least 0.5 points, 94%
+// were right. With a smaller lead only about 60% were, so those aren't shown.
+const ENOUGH_LEAD = 0.5;
+export async function stressInContext(places, loadJson) {
+  const contexts = places.map(findNeighbours);
+  const words = contexts.flatMap(({ word, before, after }) => [word, ...before, ...after]);
+  const readings = await readAll([...new Set(words)], loadJson);
+  return Promise.all(places.map(async (place) => {
+    const own = readings.get(place.word);
+    if (!own.length) return "";
+    const context = await readContext(place, (word) => readings.get(word));
+    const ranked = rankReadings(joinStresses(own), context);
+    const form = ranked[0].forms[0];
+    const rival = ranked.find((reading) => !reading.forms.includes(form));
+    const isClear = !rival || ranked[0].score - rival.score >= ENOUGH_LEAD;
+    return isClear && stressKnown(form) ? form.toLowerCase() : "";
+  }));
 }

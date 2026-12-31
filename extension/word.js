@@ -34,10 +34,9 @@ globalThis.RussianReader = {};
     return words.length > 1 && words.length <= MAX_PHRASE_WORDS ? tidy(selection.toString().trim()) : "";
   };
 
-  // The text on both sides of the selection, within the same paragraph.
+  // The text on both sides of a range, within the same paragraph.
   const CONTEXT_LENGTH = 300;
-  RussianReader.textAround = (selection) => {
-    const range = selection.getRangeAt(0);
+  RussianReader.textAround = (range) => {
     let block = range.commonAncestorContainer;
     while (block.parentElement && !(block instanceof Element && !isInline(block))) block = block.parentElement;
     const before = document.createRange();

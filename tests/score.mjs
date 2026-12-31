@@ -54,7 +54,8 @@ for (const sentence of text.trim().split("\n\n")) {
     if (readings.length < 2) continue;
     if (!readings.some((r) => isRight(r, gold))) continue;
     const context = await readContext(
-      { word: gold.form, before: join(words.slice(0, index)), after: ` ${join(words.slice(index + 1))}` }, loadJson);
+      { word: gold.form, before: join(words.slice(0, index)), after: ` ${join(words.slice(index + 1))}` },
+      (word) => lookup(word, loadJson));
     const [top] = rankReadings(readings, context);
     const right = isRight(top, gold);
     count.all++;

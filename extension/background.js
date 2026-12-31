@@ -1,7 +1,7 @@
 // The extension's background script. It owns the dictionary: pages send it a
 // word, and it answers with the readings. Nothing is ever sent to the internet.
 import { answer } from "./answer.js";
-import { stressWords } from "./stress.js";
+import { stressInContext, stressWords } from "./stress.js";
 
 const MENU_ID = "look-up";
 const MAX_FILES_IN_MEMORY = 40;
@@ -37,6 +37,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.type === "stress") {
     stressWords(message.words, loadJson).then(sendResponse, () => sendResponse(null));
+    return true;
+  }
+  if (message.type === "stress-in-context") {
+    stressInContext(message.places, loadJson).then(sendResponse, () => sendResponse(null));
     return true;
   }
   if (message.type !== "look-up") return;

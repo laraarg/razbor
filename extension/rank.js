@@ -59,6 +59,23 @@ const agreesWithNoun = (label, readings) => readings.some((r) =>
 const agreesWithAdjective = (label, info, readings) => readings.some((r) =>
   ADJECTIVE_LIKE.has(r.lexeme.pos) && r.labels.some((adjective) => agree(adjective, label, info)));
 
+const isNumber = (item) => /^\d/.test(item?.word ?? "");
+
+// Can this word stand between a preposition and its noun? True for adjectives,
+// numbers, же in "в том же году" and или in "в 1932 или 1933 году".
+function canStandBetween(item, index, items) {
+  if (isNumber(item)) return true;
+  if (["и", "или"].includes(item.word)) return isNumber(items[index - 1]);
+  return item.readings.some((r) => ADJECTIVE_LIKE.has(r.lexeme.pos) || r.lexeme.pos === "particle");
+}
+
+// Which form follows a number: 1989 года, 2 года, 5 лет.
+function formAfterNumber(number, lemma) {
+  if (lemma === "год" && /^[12]\d{3}$/.test(number)) return "singular"; // it's a date
+  if (/(^|[^1])[234]$/.test(number)) return "genitive singular";
+  return /(^|[^1])1$/.test(number) ? "singular" : "plural";
+}
+
 // How plausible a reading is before looking at its neighbours.
 function usualness({ lexeme, form }, { word, startsSentence, sentenceHasYo }) {
   const { pos, seen, meanings } = lexeme;
@@ -89,8 +106,7 @@ function fit(label, { lexeme }, { before, after }) {
 
   // In "без моей руки", the preposition is a few words back.
   let distance = before.findIndex((item) => CASES_AFTER[item.word]);
-  const between = before.slice(0, Math.max(0, distance));
-  if (!between.every((item) => item.readings.some((r) => ADJECTIVE_LIKE.has(r.lexeme.pos)))) distance = -1;
+  if (!before.slice(0, Math.max(0, distance)).every(canStandBetween)) distance = -1;
   if (distance >= 0) {
     const { word } = before[distance];
     if (cases.some((name) => CASES_AFTER[word].includes(name))) points.push([4, `it fits after “${word}”`]);
@@ -100,7 +116,11 @@ function fit(label, { lexeme }, { before, after }) {
   }
 
   if (previous && nounLike) {
-    if (TWO_TO_FOUR.has(previous.word)) {
+    if (isNumber(previous)) {
+      const wanted = formAfterNumber(previous.word, lexeme.lemma).split(" ");
+      points.push(wanted.every((tag) => has(label, tag)) ? [2, `it fits after “${previous.word}”`] : [-2]);
+      if (distance < 0 && has(label, "genitive")) points.push([1]);
+    } else if (TWO_TO_FOUR.has(previous.word)) {
       points.push(/genitive.*singular/.test(label) ? [4, `it fits after “${previous.word}”`] : [-1]);
     } else if (MANY.has(previous.word)) {
       points.push(has(label, "genitive") ? [3, `it fits after “${previous.word}”`] : [-1]);
@@ -114,6 +134,10 @@ function fit(label, { lexeme }, { before, after }) {
   if (nounLike && distance < 0) {
     const afterVerb = previous?.readings.some((r) => r.lexeme.pos === "verb");
     if (has(label, afterVerb ? "accusative" : "nominative")) points.push([0.7]);
+  }
+  if (lexeme.lemma === "бо́льший" && ["часть", "половина", "доля"].some((noun) =>
+    next?.readings.some((r) => r.lexeme.lemma.replaceAll("\u0301", "") === noun))) {
+    points.push([6, `it's usual before “${next.word}”`]);
   }
   if (next && adjectiveLike && agreesWithNoun(label, next.readings)) {
     points.push([2.5, `it matches “${next.word}”`]);

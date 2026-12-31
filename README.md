@@ -24,7 +24,8 @@ Hold Alt and double-click a Russian word. Or select a word, right-click it and
 choose "Look up". That also works for expressions, such as Добро пожаловать. Escape closes the popup.
 
 Click the extension's toolbar button to show stress marks on the whole page, and
-again to remove them. Words with a dotted underline have several possible stresses.
+again to remove them. A dotted underline means that the word has several possible stresses. If it also
+has a stress mark, that is the likeliest one here, right about 94% of the time.
 
 After changing the code, press the reload arrow on the extension's card, then
 reload the page. `npm run test:browser` tries it in both browsers.

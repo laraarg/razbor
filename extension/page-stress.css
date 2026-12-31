@@ -1,4 +1,4 @@
-/* Words whose stress depends on the meaning: look them up to see the options. */
+/* Words with several possible stresses. Any mark shown is only the likeliest one. */
 ::highlight(russian-reader-ambiguous) {
   text-decoration: underline dotted #c8553d;
 }

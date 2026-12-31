@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { stressWords } from "../extension/stress.js";
+import { stressInContext, stressWords } from "../extension/stress.js";
 
 const loadJson = async (name) =>
   JSON.parse(await readFile(new URL(`../extension/data/${name}`, import.meta.url), "utf8"));
@@ -16,4 +16,24 @@ const cases = {
 test("known, ambiguous and unknown words", async () => {
   const results = await stressWords(Object.keys(cases), loadJson);
   assert.deepEqual(Object.fromEntries(Object.keys(cases).map((word, i) => [word, results[i]])), cases);
+});
+
+// The word in brackets is the one to stress. "" means that nothing is shown.
+const sentences = {
+  "Он живёт без [руки]": "руки́",
+  "Он родился в конце 1989 [года]": "го́да",
+  "В том же [году] он уехал": "году́",
+  "[Большая] часть города": "бо́льшая",
+  "[Большая] книга": "больша́я",
+  "Нож из [стали]": "ста́ли",
+  "[Все] люди равны": "все",
+  "[Замок] на двери сломан": "",
+};
+test("ambiguous words get the stress that fits the context, if any", async () => {
+  const places = Object.keys(sentences).map((sentence) => {
+    const [, before, word, after] = /(.*)\[(.*)\](.*)/.exec(sentence);
+    return { word, before, after };
+  });
+  const results = await stressInContext(places, loadJson);
+  assert.deepEqual(Object.fromEntries(Object.keys(sentences).map((s, i) => [s, results[i]])), sentences);
 });
