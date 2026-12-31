@@ -27,8 +27,9 @@ const CASE = {
 };
 
 function isRight(reading, gold) {
-  const { pos, lemma, base } = reading.lexeme;
-  return KINDS[gold.kind].includes(pos) && [lemma, base ?? ""].some((l) => normalize(l) === normalize(gold.lemma));
+  const { pos, lemma } = reading.lexeme;
+  const base = pos === "participle" ? reading.lexeme.base : "";
+  return KINDS[gold.kind].includes(pos) && [lemma, base].some((l) => normalize(l) === normalize(gold.lemma));
 }
 function hasRightCase(reading, gold) {
   const name = CASE[/Case=(\w+)/.exec(gold.features)?.[1]];

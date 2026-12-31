@@ -109,7 +109,10 @@ def headline(entry):
     lemmas = [lemma for lemma in dict.fromkeys(options)
               if lemma and normalize(lemma) == normalize(word)]
     after = re.sub(r"^\([^)]*\)\s*", "", right).split("(")[0]
-    return lemmas or [word], [part for part in after.split() if part in INFO]
+    info = [part for part in after.split() if part in INFO]
+    if "(indeclinable" in right:
+        info.append("indecl")
+    return lemmas or [word], list(dict.fromkeys(info))
 
 
 def meaning_text(sense):
@@ -123,6 +126,25 @@ def is_respelling(sense, word):
     return any(normalize(o["word"]) == normalize(word) for o in sense.get("alt_of", []))
 
 
+GENDER_OR_ANIMACY = {"masculine", "feminine", "neuter", "animate", "inanimate", "passive"}
+
+
+def is_related_word(sense, pos):
+    """True for го́дик ("diminutive of год"), which is a word of its own.
+
+    Wiktionary marks it as a "form of" год, just like го́да. The difference is that
+    го́да has a grammatical label, such as "genitive singular".
+    """
+    if not sense.get("form_of") or sense["glosses"][0].startswith("inflection of"):
+        return False
+    if re.match("(diminutive|augmentative|pejorative|endearing)", sense["glosses"][0]):
+        return True
+    labels = set(tag_label(sense.get("tags", [])).split())
+    if pos in ADJECTIVE_LIKE and labels & {"masculine", "feminine", "neuter"}:
+        return False  # две, "feminine of два", really is a form
+    return not labels - GENDER_OR_ANIMACY
+
+
 def read_entry(line):
     """Return (real word or None, "form of" pointer or None) for one line."""
     entry = json.loads(line)
@@ -131,16 +153,19 @@ def read_entry(line):
     lemmas, info = headline(entry)
     senses = [s for s in entry.get("senses", [])
               if s.get("glosses") and not is_respelling(s, entry["word"])]
-    real = [s for s in senses if not s.get("form_of")]
+    related = [s for s in senses if is_related_word(s, entry["pos"])]
+    real = [s for s in senses if not s.get("form_of") or s in related]
     # Only the parts needed later, since these are copied between processes.
     pointing = [{"glosses": s["glosses"], "tags": s.get("tags", []), "form_of": s["form_of"][:1]}
-                for s in senses if s.get("form_of")]
+                for s in senses if s.get("form_of") and s not in related]
     head, tables = split_tables(entry.get("forms", []))
     cells = modern_table(tables, clean if clean(entry["word"]) else clean_phrase)
     word = pointer = None
     if real:
         meanings = list(dict.fromkeys(meaning_text(s) for s in real))
         lexeme = Lexeme(lemmas[0], entry["pos"], "wiktionary", meanings, info)
+        if real[0] in related:
+            lexeme.base = target_of(real[0])
         if len(lemmas) > 1 and not cells:
             for lemma in lemmas:
                 lexeme.add_form(lemma, "")
