@@ -1,6 +1,6 @@
 {
   "name": "razbor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stress, meaning and grammar for the Russian words you read. Works offline and collects nothing.",
   "private": true,
   "license": "MIT",

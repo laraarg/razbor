@@ -12,7 +12,7 @@ const stressKnown = (form) => vowels(form) < 2 || /[ё\u0301]/i.test(form);
 
 // Looks up many words, reading each dictionary file only once.
 async function readAll(words, loadJson) {
-  const manifest = await loadJson("manifest.json");
+  const manifest = await loadJson("index.json");
   const readings = new Map(words.map((word) => [word, []]));
   const byFile = Map.groupBy(readings.keys(), (word) => findShard(manifest, word));
   byFile.delete(null);

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Razbor: Russian Reader",
   "short_name": "Razbor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stress, meaning and grammar for the Russian words you read. Works offline and collects nothing.",
   "minimum_chrome_version": "123",
   "permissions": ["contextMenus"],

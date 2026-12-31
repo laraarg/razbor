@@ -47,7 +47,7 @@ export function joinStresses(readings) {
 }
 
 async function describe(readings, loadJson) {
-  const manifest = await loadJson("manifest.json");
+  const manifest = await loadJson("index.json");
   return Promise.all(readings.map(async (reading) => {
     const { forms, labels, fitting, likely, tied, reason, lexeme } = reading;
     const { lemma, pos, meanings, info = [], base = "", source = "wiktionary" } = lexeme;

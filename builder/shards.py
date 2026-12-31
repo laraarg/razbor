@@ -74,5 +74,5 @@ def write(lexemes, folder, sources):
     for prefix, number in numbers.items():
         (folder / f"{number}.json").write_text("[" + ",\n".join(shards[prefix]) + "]\n", encoding="utf-8")
     manifest = {"version": 1, "sources": sources, "labels": list(label_ids), "shards": numbers}
-    (folder / "manifest.json").write_text(encode(manifest) + "\n", encoding="utf-8")
+    (folder / "index.json").write_text(encode(manifest) + "\n", encoding="utf-8")
     return shards

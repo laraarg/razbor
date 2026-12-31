@@ -80,7 +80,7 @@ function isCoveredByParticiple(reading, all) {
 // `loadJson(name)` reads one file from data/. The extension and the tests each
 // pass in their own version.
 export async function lookup(word, loadJson) {
-  const manifest = await loadJson("manifest.json");
+  const manifest = await loadJson("index.json");
   const number = findShard(manifest, word);
   if (number === null) return [];
   return findReadings(manifest, await loadJson(`${number}.json`), word);
