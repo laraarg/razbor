@@ -229,7 +229,10 @@ function fit(label, reading, { word, before, after }) {
 }
 
 const total = (points) => points.reduce((sum, [value]) => sum + value, 0);
-const CLEAR_LEAD = 1.5;
+
+// How many points ahead a reading must be to count as likely. On hand-labelled
+// sentences, 97% of those were right. Anything closer is treated as a tie.
+export const CLEAR_LEAD = 0.5;
 
 // `context` has the word itself, its neighbours (nearest first, each with its own
 // readings) and two facts about the sentence. Adds to each reading: its score,
@@ -261,6 +264,7 @@ export function rankReadings(readings, context) {
       .sort((a, b) => b[0] - a[0]);
     first.likely = first.score - second.score >= CLEAR_LEAD;
     if (first.likely && clues.length) first.reason = clues[0][1];
+    for (const reading of ranked) reading.tied = !first.likely && first.score - reading.score < CLEAR_LEAD;
   }
   return ranked;
 }

@@ -2,20 +2,21 @@
 //
 // It only changes the text itself, never the page's structure, and remembers
 // every original. Words with several possible stresses get the one that fits the
-// context, if any, and are always underlined as a warning. That uses a "custom highlight",
-// which colours text without adding anything to the page.
+// context, if any, and are always underlined as a warning: blue if one is likely, red in a tie. That
+// uses "custom highlights", which colour text without adding anything to the page.
 {
   const SKIPPED = "script, style, noscript, textarea, input, select, code, kbd, samp, [role=textbox]";
   // Other languages that use Cyrillic, such as Wikipedia's links to its Ukrainian version.
   const OTHER_LANGUAGES = /^(ab|ba|be|bg|bxr|ce|cu|cv|kk|kv|ky|mk|mn|os|rue|sah|sr|tg|tt|udm|uk)\b/i;
   const WORD = /(?<![\p{L}\p{M}])[а-яё\u00ad]+(?:[-‐‑][а-яё\u00ad]+)*(?![\p{L}\p{M}])/giu;
-  const HIGHLIGHT = "russian-reader-ambiguous";
   const WAIT_FOR_CHANGES = 300; // milliseconds
 
   let isOn = false;
   const changed = new Map(); // text node -> { original, stressed }
   const answers = new Map(); // word -> its stressed form, "?" or ""
-  const highlight = new Highlight();
+  const likely = new Highlight();
+  const tied = new Highlight();
+  const HIGHLIGHTS = { "russian-reader-likely": likely, "russian-reader-tied": tied };
 
   RussianReader.isPageStressed = () => isOn;
 
@@ -123,12 +124,12 @@
       end = match.index + match[0].length;
       const start = stressed.length;
       stressed += form ? RussianReader.copyStress(match[0], form) : match[0];
-      if (isAmbiguous) ambiguous.push([start, stressed.length]);
+      if (isAmbiguous) ambiguous.push([start, stressed.length, form ? likely : tied]);
     }
     stressed += original.slice(end);
     if (stressed !== original) node.data = stressed;
     if (stressed !== original || ambiguous.length) changed.set(node, { original, stressed });
-    for (const [from, to] of ambiguous) highlight.add(rangeOf(node, from, to));
+    for (const [from, to, highlight] of ambiguous) highlight.add(rangeOf(node, from, to));
   }
 
   // Pages add text later, for example while scrolling. Our own changes are
@@ -151,7 +152,7 @@
 
   async function turnOn() {
     isOn = true;
-    CSS.highlights.set(HIGHLIGHT, highlight);
+    for (const [name, highlight] of Object.entries(HIGHLIGHTS)) CSS.highlights.set(name, highlight);
     observer.observe(document.body, { childList: true, characterData: true, subtree: true });
     const nodes = textNodesIn(document.body).filter((node) => /[а-яё]/i.test(node.data) && isReadable(node));
     // What the reader can see comes first.
@@ -168,8 +169,10 @@
     // If the page has changed a text since, that newer text stays.
     for (const [node, { original, stressed }] of changed) if (node.data === stressed) node.data = original;
     changed.clear();
-    highlight.clear();
-    CSS.highlights.delete(HIGHLIGHT);
+    for (const [name, highlight] of Object.entries(HIGHLIGHTS)) {
+      highlight.clear();
+      CSS.highlights.delete(name);
+    }
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

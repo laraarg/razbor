@@ -3,7 +3,7 @@
 import { joinStresses } from "./answer.js";
 import { findNeighbours, readContext } from "./context.js";
 import { findReadings, findShard } from "./lookup.js";
-import { rankReadings } from "./rank.js";
+import { CLEAR_LEAD, rankReadings } from "./rank.js";
 
 const FILES_AT_ONCE = 8;
 const plain = (text) => text.replaceAll("\u0301", "").toLowerCase();
@@ -71,7 +71,6 @@ export function chooseStress(word, readings) {
 //
 // Measured on hand-labelled sentences: with a lead of at least 0.5 points, 94%
 // were right. With a smaller lead only about 60% were, so those aren't shown.
-const ENOUGH_LEAD = 0.5;
 export async function stressInContext(places, loadJson) {
   const contexts = places.map(findNeighbours);
   const words = contexts.flatMap(({ word, before, after }) => [word, ...before, ...after]);
@@ -83,7 +82,7 @@ export async function stressInContext(places, loadJson) {
     const ranked = rankReadings(joinStresses(own), context);
     const form = ranked[0].forms[0];
     const rival = ranked.find((reading) => !reading.forms.includes(form));
-    const isClear = !rival || ranked[0].score - rival.score >= ENOUGH_LEAD;
+    const isClear = !rival || ranked[0].score - rival.score >= CLEAR_LEAD;
     return isClear && stressKnown(form) ? form.toLowerCase() : "";
   }));
 }

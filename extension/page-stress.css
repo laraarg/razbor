@@ -1,4 +1,8 @@
-/* Words with several possible stresses. Any mark shown is only the likeliest one. */
-::highlight(russian-reader-ambiguous) {
+/* Words with several possible stresses. Blue: the mark shown is the likeliest one. */
+::highlight(russian-reader-likely) {
+  text-decoration: underline dotted #2f7de1;
+}
+/* Red: a tie, so no mark is shown. */
+::highlight(russian-reader-tied) {
   text-decoration: underline dotted #c8553d;
 }

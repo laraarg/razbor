@@ -30,8 +30,10 @@
     button:hover { color: var(--text); }
     .close { float: right; width: 24px; height: 24px; margin: -4px -6px 0 8px; font-size: 18px; line-height: 1; }
     section { margin-bottom: 10px; }
-    details { border-top: 1px solid var(--line); padding: 7px 0; }
-    details:first-of-type:not(section + details) { border-top: 0; padding-top: 0; }
+    details { padding: 7px 0; }
+    .readings > details:first-of-type { padding-top: 0; }
+    .readings > details + details, section + .readings { border-top: 1px solid var(--line); }
+    section + .readings { padding-top: 7px; }
     summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; }
     summary:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     details:not([open]) h2 { font-size: 15px; white-space: nowrap; }
@@ -50,7 +52,14 @@
     .likely, .possible { margin: 0 -3px; padding: 0 3px; border-radius: 3px; }
     .likely { font-weight: 600; background: light-dark(#f6d9d2, #6b3329); }
     .possible { background: light-dark(#f3efe9, #3a3632); }
-    .why { font-size: 13px; margin-bottom: 4px; }
+    .why { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+    .options { margin: 4px 0 6px; }
+    .option > summary { display: block; padding-left: 16px; }
+    .option > summary::before { content: "▸"; float: left; margin-left: -16px; color: var(--muted); }
+    .option[open] > summary::before { content: "▾"; }
+    .option .entry { margin-left: 16px; }
+    .option .form { font-weight: 600; margin-right: 8px; }
+    .option > summary .kind { margin-left: 8px; }
     h2 { display: inline; margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; }
     .lemma, .kind, .note, footer { color: var(--muted); }
     section .lemma { margin-left: 8px; }
@@ -191,15 +200,53 @@
     return details;
   }
 
+  // One of several readings that fit equally well. Its line shows what sets it
+  // apart from the others: the stress, the meaning or only the grammar.
+  function drawOption(reading, word, others, sameForm) {
+    const { forms, lemma, pos, info, labels, fitting, meanings } = reading;
+    const summary = element("summary", "");
+    if (!sameForm) summary.append(russian("span", "form", forms.join(" / ")));
+    const twoMeanings = meanings.slice(0, 2).join("; ");
+    summary.append((twoMeanings.length <= 40 ? twoMeanings : meanings[0]) || "no English meaning");
+    const gender = info.find((code) => ["m", "f", "n"].includes(code));
+    const isSameWord = others.some((other) => other.lemma === lemma && other.pos === pos && other.meanings[0] === meanings[0]);
+    const kind = [posName(reading), INFO[gender], isSameWord && labels.slice(0, fitting).join(" · ")];
+    summary.append(element("span", "kind", kind.filter(Boolean).join(", ")));
+    const details = element("details", "option", summary, drawDetails(reading, word));
+    details.name = "reading";
+    return details;
+  }
+
+  // In a tie, all the options come first, folded, so that none looks chosen.
+  function drawTie(tied, word) {
+    const [first] = tied;
+    const sameForm = tied.every((reading) => reading.forms.join() === first.forms.join());
+    const options = tied.map((reading) =>
+      drawOption(reading, word, tied.filter((other) => other !== reading), sameForm));
+    return [
+      russian("h2", "", sameForm ? first.forms.join(" / ") : word),
+      element("div", "why", `${tied.length} options fit here:`),
+      element("div", "options", ...options),
+    ];
+  }
+
   function drawReadings(readings, word, startOpen) {
+    const tied = readings.filter((reading) => reading.tied);
+    if (tied.length > 1) {
+      const others = readings.filter((reading) => !reading.tied).map((reading) => drawReading(reading, word));
+      return element("div", "readings", ...drawTie(tied, word), ...foldAfter(others, 0));
+    }
     const drawn = readings.map((reading) => drawReading(reading, word));
     if (startOpen) drawn[0].open = true;
-    if (readings.length > 1) {
-      const { likely, reason } = readings[0];
-      const text = likely ? `Likely${reason ? `: ${reason}` : ""}` : "The context doesn't settle which one this is.";
-      drawn[0].querySelector(".entry").prepend(element("div", "why", text));
-    }
-    const extra = drawn.slice(READINGS_SHOWN);
+    const box = element("div", "readings", ...foldAfter(drawn, READINGS_SHOWN));
+    const { likely, reason } = readings[0];
+    if (likely) box.prepend(element("div", "why", `Likely${reason ? `: ${reason}` : ""}`));
+    return box;
+  }
+
+  // Hides all but the first few readings behind a button.
+  function foldAfter(drawn, count) {
+    const extra = drawn.slice(count);
     if (!extra.length) return drawn;
     for (const item of extra) item.hidden = true;
     const more = element("button", "more", `${extra.length} less likely`);
@@ -238,7 +285,7 @@
       parts.push(section);
     }
     // With an expression, its meaning comes first and the single word stays folded.
-    if (readings.length) parts.push(...drawReadings(readings, word, !expression));
+    if (readings.length) parts.push(drawReadings(readings, word, !expression));
     else if (!isPhrase) parts.push(element("p", "note", `${word} isn't in the dictionary by itself.`));
 
     const sources = new Set([...(expression?.readings ?? []), ...readings].map((r) => r.source));

@@ -49,12 +49,12 @@ export function joinStresses(readings) {
 async function describe(readings, loadJson) {
   const manifest = await loadJson("manifest.json");
   return Promise.all(readings.map(async (reading) => {
-    const { forms, labels, fitting, likely, reason, lexeme } = reading;
+    const { forms, labels, fitting, likely, tied, reason, lexeme } = reading;
     const { lemma, pos, meanings, info = [], base = "", source = "wiktionary" } = lexeme;
     const baseMeanings = base ? await meaningsOfBase(lexeme, loadJson) : [];
     const tables = buildTables(lexeme, allForms(manifest, lexeme), reading);
     return {
-      forms, lemma, pos, info, labels, fitting, likely, reason, meanings, base, baseMeanings, source, tables,
+      forms, lemma, pos, info, labels, fitting, likely, tied, reason, meanings, base, baseMeanings, source, tables,
     };
   }));
 }

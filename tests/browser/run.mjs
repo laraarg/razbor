@@ -138,9 +138,11 @@ try {
   await check("our own font is used", async () => {
     assert.ok(await page.run(`[...document.fonts].some((f) => f.family.includes("Russian Reader") && f.status === "loaded")`));
   });
-  await check("все: one reading open, the others folded; opening one closes the other", async () => {
+  await check("все: in a tie, all start folded; opening one closes the other", async () => {
     await expectText("#all", "все", "всё");
     const open = () => page.run(`[...${POPUP}.shadowRoot.querySelectorAll("details")].map((d) => d.open).join()`);
+    assert.match(await open(), /^false(,false)+$/);
+    await page.run(`${POPUP}.shadowRoot.querySelectorAll("summary")[0].click()`);
     assert.match(await open(), /^true(,false)+$/);
     await page.run(`${POPUP}.shadowRoot.querySelectorAll("summary")[1].click()`);
     assert.match(await open(), /^false,true(,false)+$/);
@@ -151,6 +153,18 @@ try {
     await expectText("#hands", "Cases", "genitive", "рука́ми");
     assert.equal(await inPopup(`return [...root.querySelectorAll("details[open] .likely")].map((c) => c.innerText).join()`), "руки́");
     await screenshot("hands");
+  });
+  await check("the reason stands above the word", async () => {
+    assert.match(await popupText(), /^×\s*Likely: it fits after “без”\s*руки́/);
+  });
+  await check("голова: a tie shows all options first, folded, and one opens", async () => {
+    await expectText("#head", "голова́", "2 options fit here", "head", "chief");
+    assert.equal(await inPopup(`return root.querySelectorAll("details[open]").length`), 0);
+    await screenshot("tie");
+    await inPopup(`root.querySelector("summary").click()`);
+    assert.ok((await popupText()).includes("Cases"));
+    await screenshot("tie-open");
+    await expectText("#hands", "genitive");
   });
   await check("only one table set is visible, also after opening another reading", async () => {
     const visible = `return [...root.querySelectorAll("details")].filter((d) => d.querySelector("table")?.checkVisibility()).length`;
@@ -271,15 +285,17 @@ try {
     assert.equal(await text("#went"), "шёл");
     assert.equal(await text("#lock2"), "замок"); // ambiguous, and no clue
     assert.equal(await text("#hands"), "руки́"); // ambiguous, but "без" decides
-    const underlined = await page.run(`[...CSS.highlights.get("russian-reader-ambiguous")].map(String)`);
-    for (const word of ["замок", "руки́"]) assert.ok(underlined.includes(word), underlined.join());
+    const underlined = (name) => page.run(`[...CSS.highlights.get("russian-reader-${name}")].map(String)`);
+    assert.ok((await underlined("tied")).includes("замок"));
+    assert.ok((await underlined("likely")).includes("руки́"));
+    assert.ok(!(await underlined("tied")).includes("руки́"));
     assert.equal(await text("#unknown"), "абракадабрище");
     assert.equal(await text("#code"), "книга");
     assert.equal(await text("#ukrainian"), "книга");
     assert.equal(await page.run(`document.querySelector("#box").value`), "книга");
     await until(`document.querySelector("iframe").contentDocument.querySelector("#framed").textContent === "деньги" ||
       document.querySelector("iframe").contentDocument.querySelector("#framed").textContent === "де́ньги"`);
-    await until(`CSS.highlights.get("russian-reader-ambiguous")?.size > 2`);
+    await until(`CSS.highlights.get("russian-reader-likely")?.size > 2`);
     await page.run("scrollTo(0, 0)");
     await screenshot("page");
 
