@@ -36,6 +36,7 @@ const GENITIVE_VERBS = new Set(("бояться опасаться пугать�
 const POSSESSIVE = new Set(["его́", "её", "их"]); // his, her, their
 
 const CASES = ["nominative", "genitive", "partitive", "dative", "accusative", "instrumental", "prepositional", "locative"];
+const GENDER_NAMES = { m: "masculine", f: "feminine", n: "neuter" };
 const GENDERS = ["masculine", "feminine", "neuter"];
 const ADJECTIVE_LIKE = new Set(["adj", "det", "participle", "num"]);
 const NOUN_LIKE = new Set(["noun", "name", "pron"]);
@@ -59,7 +60,7 @@ function agree(adjective, noun, nounInfo) {
   if (!casesOf(adjective).some((name) => has(noun, name))) return false;
   if (has(noun, "plural")) return has(adjective, "plural") || !GENDERS.some((g) => has(adjective, g));
   if (has(adjective, "plural")) return false;
-  const gender = { m: "masculine", f: "feminine", n: "neuter" }[nounInfo?.find((i) => "mfn".includes(i))];
+  const gender = GENDER_NAMES[nounInfo?.find((i) => "mfn".includes(i))];
   const genders = GENDERS.filter((g) => has(adjective, g));
   return !gender || !genders.length || genders.includes(gender);
 }
@@ -86,6 +87,14 @@ function formAfterNumber(number, lemma) {
   return /(^|[^1])1$/.test(number) ? "singular" : "plural";
 }
 
+// Can this noun be what a short adjective describes? Such as власть in "власть велика".
+function isSubjectOf(shortForm, { lexeme, labels }) {
+  if (!["noun", "name"].includes(lexeme.pos)) return false;
+  const gender = GENDER_NAMES[lexeme.info?.find((i) => "mfn".includes(i))];
+  return labels.some((label) => has(label, "nominative")
+    && has(shortForm, has(label, "plural") ? "plural" : gender ?? "none"));
+}
+
 // How plausible a reading is before looking at its neighbours.
 function usualness({ lexeme, form }, { word, startsSentence, sentenceHasYo }) {
   const { pos, seen, meanings } = lexeme;
@@ -105,7 +114,7 @@ function usualness({ lexeme, form }, { word, startsSentence, sentenceHasYo }) {
 }
 
 // Points for one grammatical label of a reading, such as "genitive singular".
-function fit(label, reading, { before, after }) {
+function fit(label, reading, { word, before, after }) {
   const { lexeme } = reading;
   const { pos, info } = lexeme;
   const points = [];
@@ -204,7 +213,14 @@ function fit(label, reading, { before, after }) {
       points.push([2, `“${next.word}” can follow it`]);
     }
   }
-  if (has(label, "short-form")) points.push([-0.5]);
+  if (has(label, "short-form")) {
+    points.push([-0.5]);
+    // "власть велика": a short adjective says something about the noun before it.
+    // A capital letter there means a name instead, such as Капустин Яр.
+    if (word === word.toLowerCase() && previous?.readings.some((r) => isSubjectOf(label, r))) {
+      points.push([2.5, `it can describe “${previous.word}”`]);
+    }
+  }
   if (pos === "adv" && [previous, next].some((item) => item?.readings.some((r) => r.lexeme.pos === "verb"))) {
     const beforeInfinitive = next?.readings.some((r) => r.labels.includes("infinitive"));
     points.push([beforeInfinitive ? 1.5 : 1, "it's next to a verb"]);
