@@ -36,20 +36,44 @@ globalThis.RussianReader = {};
 
   // The text on both sides of a range, within the same paragraph.
   const CONTEXT_LENGTH = 300;
+  const LINE_BREAK = "\ue000"; // an unused character, replaced by "\n" at the end
   RussianReader.textAround = (range) => {
     let block = range.commonAncestorContainer;
     while (block.parentElement && !(block instanceof Element && !isInline(block))) block = block.parentElement;
-    const before = document.createRange();
-    before.setStart(block, 0);
-    before.setEnd(range.startContainer, range.startOffset);
-    const after = document.createRange();
-    after.setStart(range.endContainer, range.endOffset);
-    after.setEnd(block, block.childNodes.length);
+    // In most pages, a line break in the source is only a space on the screen.
+    const keepsLines = block instanceof Element && /^(pre|break)/.test(getComputedStyle(block).whiteSpace);
+    const visible = (text) =>
+      tidy(keepsLines ? text : text.replace(/\s+/g, " ")).replaceAll(LINE_BREAK, "\n");
     return {
-      before: tidy(before.toString().slice(-CONTEXT_LENGTH)),
-      after: tidy(after.toString().slice(0, CONTEXT_LENGTH)),
+      before: visible(collectText(block, range.startContainer, range.startOffset, "previousNode")),
+      after: visible(collectText(block, range.endContainer, range.endOffset, "nextNode")),
     };
   };
+
+  // Walks from a position to the start or end of the block, one piece of text at
+  // a time, until there's enough. <br> becomes a line break of its own kind, so
+  // that it isn't confused with those in the source.
+  function collectText(block, container, offset, direction) {
+    const isBackwards = direction === "previousNode";
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    let text = "";
+    if (container.nodeType === Node.TEXT_NODE) {
+      text = isBackwards ? container.data.slice(0, offset) : container.data.slice(offset);
+      walker.currentNode = container;
+    } else if (isBackwards) {
+      walker.currentNode = container.childNodes[offset] ?? container;
+    } else {
+      let last = container.childNodes[offset - 1] ?? container;
+      while (offset > 0 && last.lastChild) last = last.lastChild;
+      walker.currentNode = last;
+    }
+    while (text.length < CONTEXT_LENGTH && walker[direction]()) {
+      const node = walker.currentNode;
+      const piece = node.nodeType === Node.TEXT_NODE ? node.data : node.localName === "br" ? LINE_BREAK : "";
+      text = isBackwards ? piece + text : text + piece;
+    }
+    return isBackwards ? text.slice(-CONTEXT_LENGTH) : text.slice(0, CONTEXT_LENGTH);
+  }
   const isInline = (element) => /^(inline|contents)/.test(getComputedStyle(element).display);
 
   // Selects the word at a point on the screen. Needed inside links, where a

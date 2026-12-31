@@ -212,6 +212,22 @@ try {
     assert.equal(await popupText(), null);
   });
 
+  await check("line breaks: <br> separates words, a break in the source doesn't", async () => {
+    // Content scripts have their own variables, so ask in their "world".
+    const { frameTree } = await page.send("Page.getFrameTree");
+    const context = async (selector) => {
+      const { executionContextId } = await page.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "word-test" });
+      const source = await readFile(join(extension, "word.js"), "utf8");
+      const { result, exceptionDetails } = await page.send("Runtime.evaluate", { contextId: executionContextId, returnByValue: true, expression: `${source}
+        ;(() => { const range = document.createRange(); range.selectNodeContents(document.querySelector("${selector}").firstChild);
+          return RussianReader.textAround(range); })()` });
+      assert.ok(!exceptionDetails, exceptionDetails?.exception?.description);
+      return result.value;
+    };
+    assert.deepEqual(await context("#verse"), { before: "Моя ладонь\n", after: "\nмои" });
+    assert.deepEqual(await context("#wrapped"), { before: "Он живёт без ", after: "" });
+  });
+
   // The menu itself is drawn by the operating system, so it can't be clicked
   // here. This sends the message that clicking it would send.
   const { targetInfos } = await send("Target.getTargets");
