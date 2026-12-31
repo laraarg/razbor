@@ -62,6 +62,10 @@ To measure how often the likeliest reading is the right one:
 The spelling rules exist in both `builder/text.py` and `extension/lookup.js`, and must
 match. Both are tested against `tests/normalize-cases.json`.
 
+## Privacy
+
+Nothing you read or look up leaves your computer. See [PRIVACY.md](PRIVACY.md).
+
 ## Licenses
 
 Font: Noto Sans, SIL Open Font License (`extension/font/OFL.txt`).
