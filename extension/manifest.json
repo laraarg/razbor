@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Russian Reader",
+  "version": "0.1.0",
+  "description": "Stress, meaning and grammar of Russian words. Works offline.",
+  "minimum_chrome_version": "120",
+  "permissions": ["contextMenus"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["word.js", "popup.js", "content.js"],
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ]
+}

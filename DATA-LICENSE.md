@@ -1,6 +1,6 @@
 # License of the dictionary files
 
-The MIT license in `LICENSE` covers the code only. The generated files in `data/`
+The MIT license in `LICENSE` covers the code only. The generated files in `extension/data/`
 are adapted from the works below and are available under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 

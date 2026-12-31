@@ -1,4 +1,4 @@
-"""Builds data/ from the downloaded dictionaries.
+"""Builds extension/data/ from the downloaded dictionaries.
 
 Usage: python3 -m builder.build [text file to measure coverage on]
 """

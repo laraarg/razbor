@@ -1,4 +1,4 @@
-"""Small helpers for Russian text. src/lookup.js has a matching normalize()."""
+"""Small helpers for Russian text. extension/lookup.js has a matching normalize()."""
 import re
 import unicodedata
 from functools import lru_cache

@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { lookup, normalize } from "../src/lookup.js";
+import { lookup, normalize } from "../extension/lookup.js";
 
 const read = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
-const find = (word) => lookup(word, (name) => read(`../data/${name}`));
+const find = (word) => lookup(word, (name) => read(`../extension/data/${name}`));
 
 // Checks that some reading has this form, dictionary form and grammar label.
 async function expectReading(word, form, lemma, label = "") {

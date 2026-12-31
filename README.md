@@ -3,15 +3,28 @@
 A browser extension, in progress, that shows the stress, meaning and forms of
 Russian words. It works offline, using a dictionary stored on your computer.
 
-So far there is the dictionary builder and the lookup code, but no popup yet.
+So far it shows stress, meanings and grammar. Tables of forms come next.
 
 ## Setup
 
 You need Python 3.12 or newer and Node.js 20 or newer. There is nothing to install.
 
     npm run download   # about 115 MB, only needed once
-    npm run build      # about a minute; writes data/
+    npm run build      # about a minute; writes extension/data/
     npm test
+
+Then load it in Brave (or Chrome):
+
+1. Open `brave://extensions` (or `chrome://extensions`).
+2. Turn on "Developer mode".
+3. Choose "Load unpacked" and pick the `extension/` folder.
+4. Reload any page that was already open.
+
+Hold Alt and double-click a Russian word. Or select a word, right-click it and
+choose "Look up". Escape closes the popup.
+
+After changing the code, press the reload arrow on the extension's card, then
+reload the page. `npm run test:browser` tries it in both browsers.
 
 To measure how much of a Russian text the dictionary covers:
 
@@ -19,13 +32,17 @@ To measure how much of a Russian text the dictionary covers:
 
 ## How it fits together
 
-- `builder/` (Python, run occasionally) turns the two source dictionaries into `data/`.
+- `builder/` (Python, run occasionally) turns the two source dictionaries into `extension/data/`.
   - `wiktionary.py` and `openrussian.py` each read one source.
   - `merge.py` combines them: Wiktionary wins, OpenRussian fills gaps.
   - `shards.py` splits the result by first letters, so a lookup loads one small file.
-- `src/lookup.js` finds a word in `data/` and returns every possible reading.
+- `extension/` is what the browser loads.
+  - `content.js` runs in each page and notices the double-click. `word.js` works
+    out which word was meant, and `popup.js` draws the answer.
+  - `background.js` keeps the dictionary and answers the pages' questions.
+    `lookup.js` finds the readings and `answer.js` groups them for the popup.
 
-The spelling rules exist in both `builder/text.py` and `src/lookup.js`, and must
+The spelling rules exist in both `builder/text.py` and `extension/lookup.js`, and must
 match. Both are tested against `tests/normalize-cases.json`.
 
 ## Licenses
